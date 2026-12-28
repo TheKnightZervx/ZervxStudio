@@ -1,261 +1,203 @@
 #!/usr/bin/env python3
-"""ZervxStudio: a cross-platform, bilingual personal assistant.
-
-Core features use only the Python standard library. Optional cloud AI is enabled
-only when the user supplies an OpenAI-compatible endpoint and API key through
-environment variables. No shell execution, password guessing, or self-modifying
-code is provided.
-"""
+"""ZervxStudio 6.1: offline-first bilingual security and developer toolkit."""
 from __future__ import annotations
-
-import ast
-import datetime as dt
-import json
-import os
-import platform
-import secrets
-import socket
-import string
-import urllib.error
-import urllib.parse
-import urllib.request
+import ast, datetime as dt, hashlib, ipaddress, os, platform, secrets, socket, string
+import urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from typing import Any
 
 APP_NAME = "ZervxStudio"
-VERSION = "6.0.0"
+VERSION = "6.1.0"
 DATA_DIR = Path(os.environ.get("ZERVXSTUDIO_HOME", Path.home() / ".zervxstudio")).expanduser()
 NOTES_FILE = DATA_DIR / "notes.txt"
-HISTORY_FILE = DATA_DIR / "history.json"
-MAX_HISTORY = 12
+LOCAL_PORTS = (21,22,23,25,53,80,110,139,143,443,445,3306,3389,5432,5900,6379,8080,8443,27017)
+SECURITY_HEADERS = ("strict-transport-security","content-security-policy","x-content-type-options","x-frame-options","referrer-policy","permissions-policy")
 
-
-def ensure_data_dir() -> None:
+def ensure_data_dir():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-
-def generate_password(length: int = 20) -> str:
-    """Generate a password using the operating system's cryptographic RNG."""
+def generate_password(length=20):
     if not 12 <= length <= 128:
         raise ValueError("Password length must be between 12 and 128.")
     alphabet = string.ascii_letters + string.digits + "!@#$%^&*()-_=+"
-    # Guarantee character variety, then cryptographically shuffle.
-    required = [secrets.choice(string.ascii_lowercase), secrets.choice(string.ascii_uppercase),
-                secrets.choice(string.digits), secrets.choice("!@#$%^&*()-_=+")]
-    required.extend(secrets.choice(alphabet) for _ in range(length - len(required)))
-    secrets.SystemRandom().shuffle(required)
-    return "".join(required)
+    chars = [secrets.choice(string.ascii_lowercase), secrets.choice(string.ascii_uppercase),
+             secrets.choice(string.digits), secrets.choice("!@#$%^&*()-_=+")]
+    chars.extend(secrets.choice(alphabet) for _ in range(length-4))
+    secrets.SystemRandom().shuffle(chars)
+    return "".join(chars)
 
+_BINOPS = {ast.Add:lambda a,b:a+b, ast.Sub:lambda a,b:a-b, ast.Mult:lambda a,b:a*b,
+           ast.Div:lambda a,b:a/b, ast.FloorDiv:lambda a,b:a//b, ast.Mod:lambda a,b:a%b,
+           ast.Pow:lambda a,b:a**b}
+_UNARY = {ast.UAdd:lambda a:a, ast.USub:lambda a:-a}
 
-_ALLOWED_BINOPS = {ast.Add: lambda a,b:a+b, ast.Sub: lambda a,b:a-b,
-                   ast.Mult: lambda a,b:a*b, ast.Div: lambda a,b:a/b,
-                   ast.FloorDiv: lambda a,b:a//b, ast.Mod: lambda a,b:a%b,
-                   ast.Pow: lambda a,b:a**b}
-_ALLOWED_UNARY = {ast.UAdd: lambda a:a, ast.USub: lambda a:-a}
-
-
-def calculate(expression: str) -> int | float:
-    """Evaluate a small arithmetic grammar without eval() or builtins."""
-    if len(expression) > 120:
-        raise ValueError("Expression is too long.")
-    tree = ast.parse(expression, mode="eval")
-
-    def visit(node: ast.AST) -> int | float:
-        if isinstance(node, ast.Expression):
-            return visit(node.body)
-        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
-            return node.value
-        if isinstance(node, ast.BinOp) and type(node.op) in _ALLOWED_BINOPS:
-            left, right = visit(node.left), visit(node.right)
-            if isinstance(node.op, ast.Pow) and abs(right) > 10:
-                raise ValueError("Exponent is too large.")
-            result = _ALLOWED_BINOPS[type(node.op)](left, right)
-            if abs(result) > 10**100:
-                raise ValueError("Result is too large.")
+def calculate(expression):
+    if len(expression)>120: raise ValueError("Expression is too long.")
+    tree=ast.parse(expression,mode="eval")
+    def visit(node):
+        if isinstance(node,ast.Expression): return visit(node.body)
+        if isinstance(node,ast.Constant) and type(node.value) in (int,float): return node.value
+        if isinstance(node,ast.BinOp) and type(node.op) in _BINOPS:
+            left,right=visit(node.left),visit(node.right)
+            if isinstance(node.op,ast.Pow) and abs(right)>10: raise ValueError("Exponent is too large.")
+            result=_BINOPS[type(node.op)](left,right)
+            if abs(result)>10**100: raise ValueError("Result is too large.")
             return result
-        if isinstance(node, ast.UnaryOp) and type(node.op) in _ALLOWED_UNARY:
-            return _ALLOWED_UNARY[type(node.op)](visit(node.operand))
+        if isinstance(node,ast.UnaryOp) and type(node.op) in _UNARY: return _UNARY[type(node.op)](visit(node.operand))
         raise ValueError("Only basic arithmetic is allowed.")
-
     return visit(tree)
 
+def system_info():
+    return {"OS":f"{platform.system()} {platform.release()}","Architecture":platform.machine(),
+            "Python":platform.python_version(),"Device":platform.node() or "Unknown"}
 
-def system_info() -> dict[str, str]:
-    return {
-        "OS": f"{platform.system()} {platform.release()}",
-        "Architecture": platform.machine(),
-        "Python": platform.python_version(),
-        "Device": platform.node() or "Unknown",
-    }
-
-
-def local_ip() -> str:
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+def local_ip():
+    sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
     try:
-        sock.settimeout(1)
-        sock.connect(("1.1.1.1", 80))
-        return sock.getsockname()[0]
-    except OSError:
-        return "127.0.0.1"
-    finally:
-        sock.close()
+        sock.settimeout(1); sock.connect(("1.1.1.1",80)); return sock.getsockname()[0]
+    except OSError: return "127.0.0.1"
+    finally: sock.close()
 
+def dns_lookup(hostname):
+    if not hostname or len(hostname)>253 or any(c.isspace() for c in hostname): raise ValueError("Enter a valid hostname.")
+    return sorted({item[4][0] for item in socket.getaddrinfo(hostname,None)})
 
-def dns_lookup(hostname: str) -> list[str]:
-    """Resolve a hostname using the operating system resolver."""
-    if not hostname or len(hostname) > 253 or any(c.isspace() for c in hostname):
-        raise ValueError("Enter a valid hostname.")
-    return sorted({item[4][0] for item in socket.getaddrinfo(hostname, None)})
-
-
-def http_headers(url: str) -> tuple[int, dict[str, str]]:
-    """Fetch response headers from an explicitly supplied HTTP(S) URL."""
-    parsed = urllib.parse.urlparse(url if "://" in url else "https://" + url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise ValueError("Only valid HTTP or HTTPS URLs are supported.")
-    request = urllib.request.Request(parsed.geturl(), method="HEAD",
-                                     headers={"User-Agent": "ZervxStudio/6"})
+def http_headers(url):
+    parsed=urllib.parse.urlparse(url if "://" in url else "https://"+url)
+    if parsed.scheme not in ("http","https") or not parsed.hostname: raise ValueError("Only valid HTTP or HTTPS URLs are supported.")
+    request=urllib.request.Request(parsed.geturl(),method="HEAD",headers={"User-Agent":APP_NAME+"/"+VERSION})
     try:
-        with urllib.request.urlopen(request, timeout=8) as response:
-            return response.status, dict(response.headers.items())
-    except urllib.error.HTTPError as exc:
-        return exc.code, dict(exc.headers.items())
+        with urllib.request.urlopen(request,timeout=8) as response: return response.status,dict(response.headers.items())
+    except urllib.error.HTTPError as exc: return exc.code,dict(exc.headers.items())
 
+def _require_public_host(hostname):
+    try: addresses=[ipaddress.ip_address(hostname)]
+    except ValueError:
+        try: addresses=[ipaddress.ip_address(item[4][0]) for item in socket.getaddrinfo(hostname,None)]
+        except OSError as exc: raise ValueError("Could not resolve host: "+str(exc)) from exc
+    if not addresses or any(not address.is_global for address in addresses):
+        raise ValueError("URL audit only accepts publicly routable hosts.")
 
-def save_note(note: str) -> None:
-    if not note.strip():
-        raise ValueError("Note cannot be empty.")
+def security_audit(url):
+    parsed=urllib.parse.urlparse(url if "://" in url else "https://"+url)
+    if parsed.scheme not in ("http","https") or not parsed.hostname: raise ValueError("Enter a valid HTTP or HTTPS URL.")
+    _require_public_host(parsed.hostname)
+    request=urllib.request.Request(parsed.geturl(),method="HEAD",headers={"User-Agent":APP_NAME+"/"+VERSION})
+    try:
+        with urllib.request.urlopen(request,timeout=10) as response: status,headers=response.status,dict(response.headers.items())
+    except urllib.error.HTTPError as exc: status,headers=exc.code,dict(exc.headers.items())
+    normalized={key.lower():value for key,value in headers.items()}
+    return {"url":parsed.geturl(),"status":status,"https":parsed.scheme=="https",
+            "present":[h for h in SECURITY_HEADERS if h in normalized],
+            "missing":[h for h in SECURITY_HEADERS if h not in normalized],
+            "note":"Header presence is a basic signal, not a full security assessment."}
+
+def scan_local_ports(timeout=0.25):
+    """Check fixed TCP ports on this device only; no remote target is accepted."""
+    opened=[]
+    for port in LOCAL_PORTS:
+        sock=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
+        try:
+            sock.settimeout(timeout)
+            if sock.connect_ex(("127.0.0.1",port))==0: opened.append(port)
+        finally: sock.close()
+    return opened
+
+def sha256_text(value):
+    if not value: raise ValueError("Enter text to hash.")
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+def save_note(note):
+    if not note.strip(): raise ValueError("Note cannot be empty.")
     ensure_data_dir()
-    with NOTES_FILE.open("a", encoding="utf-8") as stream:
-        stream.write(note.strip().replace("\n", " ") + "\n")
+    with NOTES_FILE.open("a",encoding="utf-8") as stream: stream.write(note.strip().replace("\n"," ")+"\n")
 
-
-def read_notes() -> str:
-    if not NOTES_FILE.exists():
-        return "No notes saved yet."
+def read_notes():
+    if not NOTES_FILE.exists(): return "No notes saved yet."
     return NOTES_FILE.read_text(encoding="utf-8").strip() or "No notes saved yet."
 
-
-def cloud_chat(messages: list[dict[str, str]]) -> str:
-    """Optional OpenAI-compatible chat endpoint; credentials stay in environment."""
-    endpoint = os.environ.get("ZERVXSTUDIO_API_URL", "").strip()
-    api_key = os.environ.get("ZERVXSTUDIO_API_KEY", "").strip()
-    model = os.environ.get("ZERVXSTUDIO_MODEL", "gpt-4o-mini")
-    if not endpoint or not api_key:
-        raise RuntimeError("Cloud AI is not configured. Set ZERVXSTUDIO_API_URL and ZERVXSTUDIO_API_KEY.")
-    if urllib.parse.urlparse(endpoint).scheme != "https":
-        raise ValueError("The AI endpoint must use HTTPS.")
-    payload = json.dumps({"model": model, "messages": messages}).encode("utf-8")
-    request = urllib.request.Request(endpoint, data=payload, method="POST", headers={
-        "Content-Type": "application/json", "Authorization": f"Bearer {api_key}",
-        "User-Agent": "ZervxStudio/6",
-    })
-    with urllib.request.urlopen(request, timeout=30) as response:
-        data: dict[str, Any] = json.loads(response.read().decode("utf-8"))
-    return str(data["choices"][0]["message"]["content"]).strip()
-
-
-def help_text(arabic: bool = False) -> str:
+def help_text(arabic=False):
     if arabic:
-        return """أوامر ZervxStudio:
+        return """أوامر ZervxStudio 6.1 — يعمل دون API:
  /help المساعدة | /sys معلومات الجهاز | /ip عنوان الشبكة
  /dns <host> فحص DNS | /headers <url> ترويسات الموقع
- /pass [length] كلمة مرور قوية | /calc <expression> حاسبة
- /note <text> حفظ ملاحظة | /notes عرض الملاحظات
- /time الوقت والتاريخ | /exit خروج
-تعمل أدوات الشبكة للاستعلامات العادية فقط؛ استخدمها على أنظمة تملكها أو لديك إذن بفحصها."""
-    return """ZervxStudio commands:
+ /audit <url> مراجعة ترويسات أمان موقع عام
+ /ports فحص منافذ الجهاز المحلي فقط
+ /pass [length] كلمة مرور قوية | /hash <text> بصمة SHA-256
+ /calc <expression> حاسبة | /note <text> حفظ ملاحظة
+ /notes عرض الملاحظات | /time الوقت والتاريخ | /exit خروج
+استخدم أدوات الشبكة فقط على الأنظمة التي تملكها أو لديك إذن بفحصها."""
+    return f"""{APP_NAME} v{VERSION} — offline tools (no API key)
  /help                 Show this help
  /sys                  Device and OS information
- /ip                   Show the local network IP
+ /ip                   This device's local IP
  /dns <hostname>       Resolve DNS
  /headers <url>        Read HTTP response headers
+ /audit <url>          Review security headers on a public website
+ /ports                Check common TCP ports on 127.0.0.1 only
  /pass [length]        Generate a secure password (12-128 chars)
+ /hash <text>          Calculate a SHA-256 text digest
  /calc <expression>    Safe arithmetic calculator
- /note <text>          Save a note
+ /note <text>          Save a local note
  /notes                Read saved notes
  /time                 Show local date and time
  /exit                 Quit
-Network lookups are informational. Only test systems you own or are authorized to assess."""
-
+No API key, account, or cloud AI service is required.
+Only assess systems you own or are authorized to test."""
 
 class Studio:
-    def __init__(self) -> None:
-        self.history: list[dict[str, str]] = []
-
-    def command(self, line: str) -> str | None:
-        parts = line.strip().split(maxsplit=1)
-        command = parts[0].lower() if parts else ""
-        arg = parts[1] if len(parts) > 1 else ""
+    def __init__(self): self.history=[]
+    def command(self,line):
+        parts=line.strip().split(maxsplit=1); command=parts[0].lower() if parts else ""; arg=parts[1] if len(parts)>1 else ""
         try:
-            if command in ("/help", "/?"):
-                return help_text()
-            if command == "/sys":
-                return "\n".join(f"{k}: {v}" for k, v in system_info().items())
-            if command == "/ip":
-                return f"Local IP: {local_ip()}"
-            if command == "/dns":
-                return "\n".join(dns_lookup(arg))
-            if command == "/headers":
-                status, headers = http_headers(arg)
-                return f"HTTP {status}\n" + "\n".join(f"{k}: {v}" for k, v in headers.items())
-            if command == "/pass":
-                length = int(arg) if arg else 20
-                return generate_password(length)
-            if command == "/calc":
-                return str(calculate(arg))
-            if command == "/note":
-                save_note(arg)
-                return "Note saved."
-            if command == "/notes":
-                return read_notes()
-            if command == "/time":
-                return dt.datetime.now().astimezone().isoformat(timespec="seconds")
-            if command in ("/exit", "/quit"):
-                return "__EXIT__"
+            if command in ("/help","/?"): return help_text()
+            if command=="/sys": return "\n".join(f"{k}: {v}" for k,v in system_info().items())
+            if command=="/ip": return "Local IP: "+local_ip()
+            if command=="/dns": return "\n".join(dns_lookup(arg))
+            if command=="/headers":
+                status,headers=http_headers(arg); return f"HTTP {status}\n"+"\n".join(f"{k}: {v}" for k,v in headers.items())
+            if command=="/audit":
+                result=security_audit(arg)
+                return (f"URL: {result['url']}\nHTTP: {result['status']}\nHTTPS: {result['https']}\n"
+                        f"Present: {', '.join(result['present']) or 'none'}\n"
+                        f"Missing: {', '.join(result['missing']) or 'none'}\n{result['note']}")
+            if command=="/ports":
+                opened=scan_local_ports(); return "Open local ports: "+(", ".join(map(str,opened)) if opened else "none detected")
+            if command=="/pass": return generate_password(int(arg) if arg else 20)
+            if command=="/hash": return sha256_text(arg)
+            if command=="/calc": return str(calculate(arg))
+            if command=="/note": save_note(arg); return "Note saved."
+            if command=="/notes": return read_notes()
+            if command=="/time": return dt.datetime.now().astimezone().isoformat(timespec="seconds")
+            if command in ("/exit","/quit"): return "__EXIT__"
             return None
-        except (ValueError, OSError, RuntimeError, KeyError, IndexError, ArithmeticError, SyntaxError) as exc:
-            return f"Error: {exc}"
+        except (ValueError,OSError,RuntimeError,KeyError,IndexError,ArithmeticError,SyntaxError) as exc:
+            return "Error: "+str(exc)
+    def reply(self,prompt):
+        """Simple deterministic offline help; this is not a cloud language model."""
+        self.history.append({"role":"user","content":prompt}); self.history=self.history[-12:]
+        text=prompt.strip().lower()
+        if any(word in text for word in ("hello","hi","hey","مرحبا","السلام")):
+            return "Hello! I'm ZervxStudio. I work offline; type /help to see my tools."
+        if "help" in text or "مساعدة" in text or "أوامر" in text: return help_text()
+        if "version" in text or "الإصدار" in text: return APP_NAME+" v"+VERSION+" — offline edition."
+        if "api" in text or "key" in text or "مفتاح" in text:
+            return "ZervxStudio 6.1 has no AI API integration or API-key setup. Core tools run locally."
+        return ("I'm running offline. I don't call cloud AI or need an API key. "
+                "Type /help to see built-in tools. أعمل دون اتصال؛ اكتب /help لعرض الأدوات.")
 
-    def reply(self, prompt: str) -> str:
-        self.history.append({"role": "user", "content": prompt})
-        self.history = self.history[-MAX_HISTORY:]
-        try:
-            answer = cloud_chat([{"role": "system", "content":
-                "You are ZervxStudio, a helpful bilingual English and Arabic assistant. "
-                "Be accurate, explain uncertainty, and only assist with authorized security work."},
-                *self.history])
-            self.history.append({"role": "assistant", "content": answer})
-            self.history = self.history[-MAX_HISTORY:]
-            return answer
-        except Exception as exc:
-            return ("Cloud AI unavailable (" + str(exc) + ").\n"
-                    "Core offline tools still work. Type /help for commands. "
-                    "يمكنك استخدام الأوامر الأساسية بدون اتصال بالذكاء الاصطناعي.")
-
-
-def main() -> None:
-    studio = Studio()
-    print(f"{APP_NAME} v{VERSION} — English / العربية")
-    print("Type /help for tools. Cloud AI is optional and configured by environment variables.")
+def main():
+    studio=Studio()
+    print(f"{APP_NAME} v{VERSION} — English / العربية — Offline")
+    print("No API key required. Type /help for tools.")
     while True:
-        try:
-            line = input("\nYou> ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print("\nGoodbye.")
-            break
-        if not line:
-            continue
+        try: line=input("\nYou> ").strip()
+        except (EOFError,KeyboardInterrupt): print("\nGoodbye."); break
+        if not line: continue
         if line.startswith("/"):
-            result = studio.command(line)
-            if result == "__EXIT__":
-                print("Goodbye.")
-                break
-            if result is not None:
-                print(f"\n{APP_NAME}> {result}")
-                continue
+            result=studio.command(line)
+            if result=="__EXIT__": print("Goodbye."); break
+            if result is not None: print(f"\n{APP_NAME}> {result}"); continue
         print(f"\n{APP_NAME}> {studio.reply(line)}")
 
-
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()
