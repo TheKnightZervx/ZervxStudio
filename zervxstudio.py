@@ -221,8 +221,8 @@ class Studio:
 
 def main():
     studio=Studio()
-    print(f"{APP_NAME} v{VERSION} — English / العربية — Offline")
-    print("No API key required. Type /help for tools.")
+    print(f"{APP_NAME} v{VERSION} — direct tools / أدوات مباشرة")
+    print("No AI, model, or API key. Type /help for commands.")
     while True:
         try: line=input("\nYou> ").strip()
         except (EOFError,KeyboardInterrupt): print("\nGoodbye."); break
