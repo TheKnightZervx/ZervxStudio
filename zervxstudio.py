@@ -184,7 +184,7 @@ class Studio:
         self.history=self.history[-12:]
         text=prompt.strip().lower()
         if "api" in text or "key" in text or "مفتاح" in text:
-            return "ZervxStudio uses local Qwen inference; no cloud API key or provider account is needed."
+            return "No AI API key or provider account is needed; ZervxStudio uses local Qwen inference."
         if local_ai_available():
             try:
                 answer=local_model_chat(prompt,self.history[:-1])
