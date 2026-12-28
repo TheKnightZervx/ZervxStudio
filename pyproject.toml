@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zervxstudio"
+version = "0.2.0"
+description = "A terminal-first AI assistant with safe local tools"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+zervxstudio = "main:main"
+
+[tool.setuptools]
+py-modules = ["main", "ai_engine", "toolkit"]
