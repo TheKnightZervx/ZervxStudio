@@ -1,68 +1,56 @@
 # ZervxStudio
 
-**ZervxStudio** is an offline-first bilingual assistant and developer/security toolkit.
+**ZervxStudio** is a direct-command utility toolkit, not an AI chatbot. No model, API key, or cloud account is required.
 
-## Version 6.2.0 — Local Qwen Edition
+## Version 6.3.0 — Wi-Fi and network tools
 
-ZervxStudio supports **Qwen2.5-Coder-7B-Instruct-Abliterated GGUF, IQ3_M** through llama.cpp. No OpenAI API key or cloud AI account is needed. Model weights download to your computer on demand; the 3.7 GB file is not committed to GitHub.
+Run with Python 3.10+:
 
-Model source: https://huggingface.co/mradermacher/Qwen2.5-Coder-7B-Instruct-abliterated-GGUF
-Selected file: Qwen2.5-Coder-7B-Instruct-abliterated.IQ3_M.gguf (approximately 3.7 GB).
+```bash
+python zervxstudio.py
+```
 
-## Windows 11 setup
+### Wi-Fi and network commands
 
-1. Install Python 3.10+.
-2. Install llama.cpp and ensure `llama-server` is available in PATH. The model publisher documents `winget install llama.cpp`.
-3. Run `python zervxstudio.py`.
-4. Enter `/model-download` to download the approximately 3.7 GB model. Interrupted downloads can be resumed by repeating the command.
-5. Enter `/model-start` to start local inference.
-6. Chat normally in ZervxStudio.
-
-The server binds only to `127.0.0.1:8080`. Prompts go to the local model, not a cloud API.
-
-## Model commands
-
-| Command | Description |
+| Command | Action |
 |---|---|
-| /model | Show model and server status |
-| /model-download | Download/resume IQ3_M model |
-| /model-start | Start local Qwen via llama.cpp |
-| /model-stop | Stop the server started by this app |
+| /wifi | Current Wi-Fi connection, SSID and signal |
+| /wifi-scan | List nearby Wi-Fi network names |
+| /ping example.com | Send four connection probes |
+| /ip | This device's local IP |
+| /dns example.com | Resolve a hostname |
+| /headers https://example.com | Read HTTP headers |
+| /audit https://example.com | Review public-site security headers |
+| /ports | Check selected ports on this device only |
 
-Default model path: `~/.zervxstudio/models`; override with `ZERVXSTUDIO_MODEL_DIR`. Keep at least 4 GB free for model storage plus additional memory for inference. Actual speed and RAM needs depend on hardware. Android support is hardware/build dependent and not guaranteed.
+Wi-Fi tools use native OS utilities: Windows `netsh`; Linux NetworkManager `nmcli`. Scanning is read-only; it does not connect to networks or reveal passwords.
 
-## Built-in tools
+### Other tools
 
-| Command | Description |
+| Command | Action |
 |---|---|
 | /help | Show commands |
 | /sys | Device information |
-| /ip | Local IP |
-| /dns example.com | DNS lookup |
-| /headers https://example.com | HTTP headers |
-| /audit https://example.com | Public-site security headers |
-| /ports | Check selected ports on this device only |
-| /pass 24 | Secure password |
-| /hash hello | SHA-256 |
-| /calc (10+5)*2 | Calculator |
-| /note remember this | Save note |
-| /notes | Read notes |
+| /pass 24 | Generate a strong password |
+| /hash hello | SHA-256 digest |
+| /calc (10+5)*2 | Safe calculator |
+| /note remember this | Save a local note |
+| /notes | Read saved notes |
 | /time | Local date/time |
 | /exit | Quit |
 
-## Safety and privacy
-
-- Local inference server binds to loopback only.
-- No API key is required for local inference.
-- Model download is explicit, not automatic at startup.
-- No unrestricted shell, credential attacks, stealth scanning, or remote code execution.
-- Port diagnostics target this device's loopback only.
+## Privacy and safety
+- No AI, model download, API key, or cloud account.
+- Only explicit fixed commands execute; unknown text is not treated as an instruction.
+- Wi-Fi scan is read-only and does not reveal passwords.
+- Port diagnostics target loopback only.
 - Website header audit rejects private/reserved targets.
 - Calculator uses restricted arithmetic, not Python eval.
+- Only test systems and networks you own or are authorized to use.
 
 ## Tests
 
 ```bash
-python -m py_compile zervxstudio.py local_qwen.py HackAi.py
+python -m py_compile zervxstudio.py HackAi.py
 python -m unittest discover -s tests -v
 ```
