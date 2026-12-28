@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from zervxstudio import Studio, calculate, generate_password, scan_local_ports, security_audit, sha256_text, system_info
+from local_qwen import MODEL_FILE, MODEL_REPO, model_status
 
 
 class StudioCoreTests(unittest.TestCase):
@@ -39,6 +40,15 @@ class StudioCoreTests(unittest.TestCase):
         studio = Studio()
         self.assertIn("no ai api", studio.reply("does it need an API key?").lower())
         self.assertIn("offline", studio.reply("hello").lower())
+
+    def test_model_selection(self):
+        self.assertEqual(MODEL_REPO, "mradermacher/Qwen2.5-Coder-7B-Instruct-abliterated-GGUF")
+        self.assertTrue(MODEL_FILE.endswith(".IQ3_M.gguf"))
+
+    def test_model_status_shape(self):
+        state = model_status()
+        self.assertIn("downloaded", state)
+        self.assertIn("server_running", state)
 
     def test_url_audit_blocks_loopback(self):
         with self.assertRaises(ValueError):
