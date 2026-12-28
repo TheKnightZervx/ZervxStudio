@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 APP_NAME = "ZervxStudio"
-VERSION = "6.3.0"
+VERSION = "6.4.0"
 DATA_DIR = Path(os.environ.get("ZERVXSTUDIO_HOME", Path.home() / ".zervxstudio")).expanduser()
 NOTES_FILE = DATA_DIR / "notes.txt"
 LOCAL_PORTS = (21,22,23,25,53,80,110,139,143,443,445,3306,3389,5432,5900,6379,8080,8443,27017)
@@ -219,18 +219,124 @@ class Studio:
         except (ValueError,OSError,RuntimeError,KeyError,IndexError,ArithmeticError,SyntaxError,subprocess.TimeoutExpired) as exc:
             return "Error: "+str(exc)
 
-def main():
-    studio=Studio()
-    print(f"{APP_NAME} v{VERSION} — direct tools / أدوات مباشرة")
-    print("No AI, model, or API key. Type /help for commands.")
+
+# ANSI terminal theme. Color is disabled automatically when output is redirected.
+class Theme:
+    RESET = "\\033[0m"
+    BOLD = "\\033[1m"
+    DIM = "\\033[2m"
+    CYAN = "\\033[96m"
+    BLUE = "\\033[94m"
+    PURPLE = "\\033[95m"
+    GREEN = "\\033[92m"
+    YELLOW = "\\033[93m"
+    RED = "\\033[91m"
+    WHITE = "\\033[97m"
+    @classmethod
+    def enabled(cls):
+        return hasattr(__import__("sys").stdout, "isatty") and __import__("sys").stdout.isatty()
+    @classmethod
+    def paint(cls, value, color):
+        return (color + str(value) + cls.RESET) if cls.enabled() else str(value)
+
+MENU_SECTIONS = [
+    ("1", "WI-FI TOOLS", "Connection status, signal and nearby networks", [" /wifi", " /wifi-scan"]),
+    ("2", "NETWORK TOOLS", "Connectivity, DNS and network diagnostics", [" /ip", " /ping <host>", " /dns <host>", " /ports"]),
+    ("3", "WEB TOOLS", "Website response and security-header checks", [" /headers <url>", " /audit <url>"]),
+    ("4", "SYSTEM TOOLS", "Device details and local utilities", [" /sys", " /time"]),
+    ("5", "UTILITIES", "Passwords, hashing and calculator", [" /pass [length]", " /hash <text>", " /calc <expression>"]),
+    ("6", "NOTES", "Save and review your local notes", [" /note <text>", " /notes"]),
+]
+
+def clear_screen():
+    if Theme.enabled():
+        print("\\033[2J\\033[H", end="", flush=True)
+    else:
+        print("\\n" * 2)
+
+def splash_screen():
+    clear_screen()
+    print(Theme.paint("╔══════════════════════════════════════════════════════╗", Theme.PURPLE))
+    print(Theme.paint("║", Theme.PURPLE) + Theme.paint("                  ZervxStudio", Theme.BOLD + Theme.CYAN) + "                  " + Theme.paint("║", Theme.PURPLE))
+    print(Theme.paint("║", Theme.PURPLE) + Theme.paint("             DIRECT TOOLS  •  v" + VERSION, Theme.YELLOW) + "               " + Theme.paint("║", Theme.PURPLE))
+    print(Theme.paint("╚══════════════════════════════════════════════════════╝", Theme.PURPLE))
+    import time
+    time.sleep(3)
+    clear_screen()
+
+def draw_main_menu():
+    clear_screen()
+    print(Theme.paint("╭──────────────────────────────────────────────────────╮", Theme.CYAN))
+    print(Theme.paint("│", Theme.CYAN) + Theme.paint("                    ZervxStudio", Theme.BOLD + Theme.WHITE) + "                    " + Theme.paint("│", Theme.CYAN))
+    print(Theme.paint("│", Theme.CYAN) + Theme.paint("             CONTROL CENTER  •  v" + VERSION, Theme.PURPLE) + "               " + Theme.paint("│", Theme.CYAN))
+    print(Theme.paint("├──────────────────────────────────────────────────────┤", Theme.CYAN))
+    for number, title, desc, _commands in MENU_SECTIONS:
+        left = "  [" + number + "]  " + title
+        print(Theme.paint("│", Theme.CYAN) + " " + Theme.paint(left.ljust(25), Theme.BOLD + Theme.GREEN) + Theme.paint(desc[:29].ljust(29), Theme.DIM) + Theme.paint("│", Theme.CYAN))
+    print(Theme.paint("├──────────────────────────────────────────────────────┤", Theme.CYAN))
+    print(Theme.paint("│", Theme.CYAN) + Theme.paint("  [H]  Help       [Q]  Quit", Theme.YELLOW).ljust(59) + Theme.paint("│", Theme.CYAN))
+    print(Theme.paint("╰──────────────────────────────────────────────────────╯", Theme.CYAN))
+    print(Theme.paint("  Select a category number, or enter a command directly.", Theme.DIM))
+
+def draw_section(section):
+    number, title, desc, commands = section
+    splash_screen()
+    print(Theme.paint("╭──────────────────────────────────────────────────────╮", Theme.BLUE))
+    print(Theme.paint("│", Theme.BLUE) + Theme.paint("  " + title, Theme.BOLD + Theme.CYAN).ljust(59) + Theme.paint("│", Theme.BLUE))
+    print(Theme.paint("├──────────────────────────────────────────────────────┤", Theme.BLUE))
+    print(Theme.paint("│", Theme.BLUE) + ("  " + desc).ljust(57) + Theme.paint("│", Theme.BLUE))
+    print(Theme.paint("├──────────────────────────────────────────────────────┤", Theme.BLUE))
+    print(Theme.paint("│", Theme.BLUE) + Theme.paint("  AVAILABLE COMMANDS", Theme.BOLD + Theme.YELLOW).ljust(59) + Theme.paint("│", Theme.BLUE))
+    for command in commands:
+        print(Theme.paint("│", Theme.BLUE) + Theme.paint(("  " + command).ljust(57), Theme.GREEN) + Theme.paint("│", Theme.BLUE))
+    print(Theme.paint("├──────────────────────────────────────────────────────┤", Theme.BLUE))
+    print(Theme.paint("│", Theme.BLUE) + Theme.paint("  More tools for this section can be added later.", Theme.DIM).ljust(59) + Theme.paint("│", Theme.BLUE))
+    print(Theme.paint("│", Theme.BLUE) + Theme.paint("  Type a command above, or B to go back.", Theme.YELLOW).ljust(59) + Theme.paint("│", Theme.BLUE))
+    print(Theme.paint("╰──────────────────────────────────────────────────────╯", Theme.BLUE))
+
+def run_menu(studio):
     while True:
-        try: line=input("\nYou> ").strip()
-        except (EOFError,KeyboardInterrupt): print("\nGoodbye."); break
-        if not line: continue
-        if line.startswith("/"):
-            result=studio.command(line)
-            if result=="__EXIT__": print("Goodbye."); break
-            if result is not None: print(f"\n{APP_NAME}> {result}"); continue
-        print(f"\n{APP_NAME}> Unknown command. Type /help to see available tools.")
+        draw_main_menu()
+        try:
+            choice = input("\\n  ZervxStudio / Select > ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\\nGoodbye."); return
+        if choice.lower() in ("q", "quit", "exit", "0"):
+            print("Goodbye."); return
+        if choice.lower() in ("h", "help", "?"):
+            clear_screen()
+            print(help_text())
+            input("\\nPress Enter to return to menu...")
+            continue
+        section = next((item for item in MENU_SECTIONS if item[0] == choice), None)
+        if section:
+            draw_section(section)
+            while True:
+                try:
+                    command = input("\\n  " + section[1] + " / Command (B = back) > ").strip()
+                except (EOFError, KeyboardInterrupt):
+                    return
+                if command.lower() in ("b", "back", "0"):
+                    break
+                if not command:
+                    continue
+                if not command.startswith("/"):
+                    command = "/" + command
+                result = studio.command(command)
+                if result == "__EXIT__":
+                    return
+                print("\\n" + Theme.paint("  RESULT", Theme.BOLD + Theme.PURPLE))
+                print(result)
+        elif choice.startswith("/"):
+            result = studio.command(choice)
+            print("\\n" + str(result))
+            input("\\nPress Enter to continue...")
+        elif choice:
+            print(Theme.paint("  Unknown selection. Choose 1-6, H or Q.", Theme.RED))
+            input("  Press Enter...")
+
+def main():
+    print(Theme.paint("ZervxStudio v" + VERSION + " — no AI, no API key", Theme.BOLD + Theme.GREEN))
+    run_menu(Studio())
 
 if __name__=="__main__": main()

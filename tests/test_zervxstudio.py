@@ -1,10 +1,10 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch\nfrom zervxstudio import MENU_SECTIONS, draw_main_menu, draw_section, Theme
 from zervxstudio import (Studio, calculate, generate_password, scan_local_ports,
                          security_audit, sha256_text, system_info, ping_host)
 
 class StudioCoreTests(unittest.TestCase):
-    def test_calculator(self):
+    def test_menu_has_six_sections(self):\n        self.assertEqual(len(MENU_SECTIONS), 6)\n        self.assertEqual(MENU_SECTIONS[0][1], "WI-FI TOOLS")\n    def test_menu_draws_without_error(self):\n        draw_main_menu()\n        draw_section(MENU_SECTIONS[0])\n    def test_calculator(self):
         self.assertEqual(calculate("2 + 3 * 4"), 14)
         self.assertEqual(calculate("(10 - 2) / 4"), 2)
     def test_calculator_rejects_code(self):
