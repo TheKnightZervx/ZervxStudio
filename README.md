@@ -1,98 +1,66 @@
 # ZervxStudio
 
-**ZervxStudio** is a cross-platform, bilingual (English / Arabic) personal assistant and developer utility toolkit. The project is designed for Windows 11, Linux, macOS, and Android Python environments such as Termux or Pydroid.
+**Version 6.1.0** — a cross-platform English/Arabic assistant and defensive security utility toolkit for Windows, Linux, macOS, and Android Python environments.
 
-> This is an evolving project, not a claim that a local script is already more capable than hosted AI systems. Its goal is to become a reliable, extensible assistant with useful tools and optional AI-provider integration.
+This is a Python CLI foundation, not an exploit framework. Security functions are passive website-header review, local file hashing, and loopback-only port checks. Use security checks only on systems you own or have explicit permission to assess.
 
-## Current version: 6.0.0
+## Run
 
-### Included
-- Bilingual command-line assistant foundation.
-- Device and local IP information.
-- DNS resolution and HTTP response-header inspection.
-- Cryptographically secure password generation.
-- Safe arithmetic calculator (no Python eval).
-- Local notes and date/time.
-- Optional OpenAI-compatible AI endpoint configured through environment variables.
-- Standard-library core; no mandatory third-party dependencies.
-- Automated unit tests.
+Requires Python 3.10+ and no third-party packages.
 
-### Run
+```bash
+python ZervxStudio.py
+```
 
-Requires Python 3.10 or newer.
+Compatibility launchers also work:
 
 ```bash
 python zervxstudio.py
-```
-
-Legacy launcher remains available:
-
-```bash
 python HackAi.py
 ```
 
-### Optional cloud AI
+## Commands
 
-Configure an OpenAI-compatible chat-completions endpoint and key in your own environment. Never commit API keys or paste them into source files.
+| Command | Purpose |
+|---|---|
+| `/help` | Show help |
+| `/doctor` | Check Python, TLS, and local data-folder write access |
+| `/sys` | Device and OS details |
+| `/ip` | Local network IP |
+| `/dns example.com` | DNS lookup |
+| `/headers https://example.com` | Read HTTP response headers |
+| `/webcheck https://example.com` | Passively review common HTTPS security headers |
+| `/ports` | Check common TCP ports on 127.0.0.1 only |
+| `/sha256 path/to/file` | Hash a local file (100 MiB maximum) |
+| `/pass 24` | Generate a cryptographically random password |
+| `/calc (10+5)*2` | Safe arithmetic |
+| `/note text` | Save a local note |
+| `/notes` | Read notes |
+| `/time` | Local time |
+| `/exit` | Quit |
+
+## Optional AI chat
+
+Set your own OpenAI-compatible HTTPS chat-completions endpoint and API key as environment variables. Never commit secrets to GitHub.
 
 PowerShell:
+
 ```powershell
 $env:ZERVXSTUDIO_API_URL="https://your-provider.example/v1/chat/completions"
 $env:ZERVXSTUDIO_API_KEY="your-private-key"
 $env:ZERVXSTUDIO_MODEL="your-model"
-python .\zervxstudio.py
+python .\\ZervxStudio.py
 ```
 
-Linux / Termux:
-```bash
-export ZERVXSTUDIO_API_URL="https://your-provider.example/v1/chat/completions"
-export ZERVXSTUDIO_API_KEY="your-private-key"
-export ZERVXSTUDIO_MODEL="your-model"
-python zervxstudio.py
-```
+Without these variables, local commands still work and ordinary chat displays a clear configuration message.
 
-Without cloud credentials, the local utilities continue to work.
-
-### Commands
-
-| Command | Description |
-|---|---|
-| `/help` | Show commands |
-| `/sys` | Device and OS details |
-| `/ip` | Local IP |
-| `/dns example.com` | Resolve a hostname |
-| `/headers https://example.com` | Inspect HTTP headers |
-| `/pass 24` | Generate a secure password |
-| `/calc (10+5)*2` | Calculate arithmetic |
-| `/note remember this` | Save a note |
-| `/notes` | Read notes |
-| `/time` | Local date and time |
-| `/exit` | Quit |
-
-### Security design
-- No unrestricted shell command execution.
-- No password brute-force or login-guessing feature.
-- No self-modifying code or unauthenticated remote script replacement.
-- No embedded secrets; cloud credentials are read from environment variables.
-- Password generation uses Python's `secrets` module.
-- Calculator accepts a restricted arithmetic syntax rather than evaluating arbitrary code.
-
-Network lookups should be used only for systems and services you own or are authorized to inspect.
-
-## Development
-
-Run tests:
+## Test
 
 ```bash
+python -m py_compile ZervxStudio.py zervxstudio.py HackAi.py
 python -m unittest discover -s tests -v
 ```
 
-## Roadmap
-1. Expand tested platform adapters for Windows and Android.
-2. Add a modular plugin interface with explicit permissions.
-3. Add encrypted local settings and secure credential-store integration.
-4. Add provider adapters, conversation persistence controls, and streaming chat.
-5. Build a graphical interface after the shared core stabilizes.
-6. Add signed release artifacts and verifiable update manifests.
+## Safety boundaries
 
-Contributions should include tests and avoid storing secrets in the repository.
+No password guessing, account takeover, exploit payloads, stealth, persistence, arbitrary shell execution, or remote script replacement. `/ports` targets loopback only; `/webcheck` makes a passive HTTPS HEAD request; `/sha256` reads a local file only.
