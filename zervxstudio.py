@@ -179,23 +179,24 @@ class Studio:
         except (ValueError,OSError,RuntimeError,KeyError,IndexError,ArithmeticError,SyntaxError) as exc:
             return "Error: "+str(exc)
     def reply(self,prompt):
-        """Simple deterministic offline help; this is not a cloud language model."""
-        self.history.append({"role":"user","content":prompt}); self.history=self.history[-12:]
+        """Use the downloaded local Qwen model when its server is running."""
+        self.history.append({"role":"user","content":prompt})
+        self.history=self.history[-12:]
         text=prompt.strip().lower()
-        if any(word in text for word in ("hello","hi","hey","مرحبا","السلام")):
-            return "Hello! I'm ZervxStudio. I work offline; type /help to see my tools."
-        if "help" in text or "مساعدة" in text or "أوامر" in text: return help_text()
-        if "version" in text or "الإصدار" in text: return APP_NAME+" v"+VERSION+" — offline edition."
         if "api" in text or "key" in text or "مفتاح" in text:
-            return "ZervxStudio uses a local Qwen model; no cloud AI API key or provider account is needed."
+            return "ZervxStudio uses local Qwen inference; no cloud API key or provider account is needed."
         if local_ai_available():
             try:
-                answer = local_model_chat(prompt, self.history[:-1])
+                answer=local_model_chat(prompt,self.history[:-1])
                 self.history.append({"role":"assistant","content":answer})
-                self.history = self.history[-12:]
+                self.history=self.history[-12:]
                 return answer
             except Exception as exc:
-                return "Local Qwen request failed: " + str(exc)
+                return "Local Qwen request failed: "+str(exc)
+        if any(word in text for word in ("hello","hi","hey","مرحبا","السلام")):
+            return "Hello! I'm ZervxStudio. Download and start local Qwen with /model-download and /model-start."
+        if "help" in text or "مساعدة" in text or "أوامر" in text: return help_text()
+        if "version" in text or "الإصدار" in text: return APP_NAME+" v"+VERSION+" — local Qwen edition."
         return "Local Qwen is not running. Use /model-download, then /model-start. No cloud API key is required. Type /help for tools."
 
 def main():
