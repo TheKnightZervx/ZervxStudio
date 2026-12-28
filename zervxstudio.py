@@ -2,12 +2,13 @@
 """ZervxStudio 6.1: offline-first bilingual security and developer toolkit."""
 from __future__ import annotations
 import ast, datetime as dt, hashlib, ipaddress, os, platform, secrets, socket, string
+from local_qwen import download_model, model_status, start_local_model, stop_local_model, local_model_chat, local_ai_available
 import urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from typing import Any
 
 APP_NAME = "ZervxStudio"
-VERSION = "6.1.0"
+VERSION = "6.2.0"
 DATA_DIR = Path(os.environ.get("ZERVXSTUDIO_HOME", Path.home() / ".zervxstudio")).expanduser()
 NOTES_FILE = DATA_DIR / "notes.txt"
 LOCAL_PORTS = (21,22,23,25,53,80,110,139,143,443,445,3306,3389,5432,5900,6379,8080,8443,27017)
@@ -125,7 +126,7 @@ def help_text(arabic=False):
  /ports فحص منافذ الجهاز المحلي فقط
  /pass [length] كلمة مرور قوية | /hash <text> بصمة SHA-256
  /calc <expression> حاسبة | /note <text> حفظ ملاحظة
- /notes عرض الملاحظات | /time الوقت والتاريخ | /exit خروج
+ /notes عرض الملاحظات | /model حالة النموذج | /model-download تنزيله\n /model-start تشغيل Qwen | /model-stop إيقافه | /time الوقت | /exit خروج
 استخدم أدوات الشبكة فقط على الأنظمة التي تملكها أو لديك إذن بفحصها."""
     return f"""{APP_NAME} v{VERSION} — offline tools (no API key)
  /help                 Show this help
@@ -168,6 +169,10 @@ class Studio:
             if command=="/calc": return str(calculate(arg))
             if command=="/note": save_note(arg); return "Note saved."
             if command=="/notes": return read_notes()
+            if command=="/model": return str(model_status())
+            if command=="/model-download": return download_model()
+            if command=="/model-start": return start_local_model()
+            if command=="/model-stop": return stop_local_model()
             if command=="/time": return dt.datetime.now().astimezone().isoformat(timespec="seconds")
             if command in ("/exit","/quit"): return "__EXIT__"
             return None
@@ -183,8 +188,15 @@ class Studio:
         if "version" in text or "الإصدار" in text: return APP_NAME+" v"+VERSION+" — offline edition."
         if "api" in text or "key" in text or "مفتاح" in text:
             return "ZervxStudio 6.1 has no AI API integration or API-key setup. Core tools run locally."
-        return ("I'm running offline. I don't call cloud AI or need an API key. "
-                "Type /help to see built-in tools. أعمل دون اتصال؛ اكتب /help لعرض الأدوات.")
+        if local_ai_available():
+            try:
+                answer = local_model_chat(prompt, self.history[:-1])
+                self.history.append({"role":"assistant","content":answer})
+                self.history = self.history[-12:]
+                return answer
+            except Exception as exc:
+                return "Local Qwen request failed: " + str(exc)
+        return "Local Qwen is not running. Use /model-download, then /model-start. No cloud API key is required. Type /help for tools."
 
 def main():
     studio=Studio()
