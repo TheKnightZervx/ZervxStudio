@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import ast
 import datetime as dt
-import ipaddress
 import json
 import os
 import platform
@@ -128,7 +127,7 @@ def save_note(note: str) -> None:
         raise ValueError("Note cannot be empty.")
     ensure_data_dir()
     with NOTES_FILE.open("a", encoding="utf-8") as stream:
-        stream.write(note.strip().replace("\\n", " ") + "\\n")
+        stream.write(note.strip().replace("\n", " ") + "\n")
 
 
 def read_notes() -> str:
@@ -144,6 +143,8 @@ def cloud_chat(messages: list[dict[str, str]]) -> str:
     model = os.environ.get("ZERVXSTUDIO_MODEL", "gpt-4o-mini")
     if not endpoint or not api_key:
         raise RuntimeError("Cloud AI is not configured. Set ZERVXSTUDIO_API_URL and ZERVXSTUDIO_API_KEY.")
+    if urllib.parse.urlparse(endpoint).scheme != "https":
+        raise ValueError("The AI endpoint must use HTTPS.")
     payload = json.dumps({"model": model, "messages": messages}).encode("utf-8")
     request = urllib.request.Request(endpoint, data=payload, method="POST", headers={
         "Content-Type": "application/json", "Authorization": f"Bearer {api_key}",
@@ -190,14 +191,14 @@ class Studio:
             if command in ("/help", "/?"):
                 return help_text()
             if command == "/sys":
-                return "\\n".join(f"{k}: {v}" for k, v in system_info().items())
+                return "\n".join(f"{k}: {v}" for k, v in system_info().items())
             if command == "/ip":
                 return f"Local IP: {local_ip()}"
             if command == "/dns":
-                return "\\n".join(dns_lookup(arg))
+                return "\n".join(dns_lookup(arg))
             if command == "/headers":
                 status, headers = http_headers(arg)
-                return f"HTTP {status}\\n" + "\\n".join(f"{k}: {v}" for k, v in headers.items())
+                return f"HTTP {status}\n" + "\n".join(f"{k}: {v}" for k, v in headers.items())
             if command == "/pass":
                 length = int(arg) if arg else 20
                 return generate_password(length)
@@ -213,7 +214,7 @@ class Studio:
             if command in ("/exit", "/quit"):
                 return "__EXIT__"
             return None
-        except (ValueError, OSError, RuntimeError, KeyError, IndexError) as exc:
+        except (ValueError, OSError, RuntimeError, KeyError, IndexError, ArithmeticError, SyntaxError) as exc:
             return f"Error: {exc}"
 
     def reply(self, prompt: str) -> str:
@@ -228,7 +229,7 @@ class Studio:
             self.history = self.history[-MAX_HISTORY:]
             return answer
         except Exception as exc:
-            return ("Cloud AI unavailable (" + str(exc) + ").\\n"
+            return ("Cloud AI unavailable (" + str(exc) + ").\n"
                     "Core offline tools still work. Type /help for commands. "
                     "يمكنك استخدام الأوامر الأساسية بدون اتصال بالذكاء الاصطناعي.")
 
@@ -239,9 +240,9 @@ def main() -> None:
     print("Type /help for tools. Cloud AI is optional and configured by environment variables.")
     while True:
         try:
-            line = input("\\nYou> ").strip()
+            line = input("\nYou> ").strip()
         except (EOFError, KeyboardInterrupt):
-            print("\\nGoodbye.")
+            print("\nGoodbye.")
             break
         if not line:
             continue
@@ -251,9 +252,9 @@ def main() -> None:
                 print("Goodbye.")
                 break
             if result is not None:
-                print(f"\\n{APP_NAME}> {result}")
+                print(f"\n{APP_NAME}> {result}")
                 continue
-        print(f"\\n{APP_NAME}> {studio.reply(line)}")
+        print(f"\n{APP_NAME}> {studio.reply(line)}")
 
 
 if __name__ == "__main__":
