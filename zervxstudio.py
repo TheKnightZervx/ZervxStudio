@@ -194,7 +194,7 @@ class Studio:
             except Exception as exc:
                 return "Local Qwen request failed: "+str(exc)
         if any(word in text for word in ("hello","hi","hey","مرحبا","السلام")):
-            return "Hello! I'm ZervxStudio. Download and start local Qwen with /model-download and /model-start."
+            return "Hello! I'm ZervxStudio. I'm an offline-first assistant; download and start local Qwen with /model-download and /model-start."
         if "help" in text or "مساعدة" in text or "أوامر" in text: return help_text()
         if "version" in text or "الإصدار" in text: return APP_NAME+" v"+VERSION+" — local Qwen edition."
         return "Local Qwen is not running. Use /model-download, then /model-start. No cloud API key is required. Type /help for tools."
