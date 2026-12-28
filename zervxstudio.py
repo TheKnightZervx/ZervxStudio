@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ZervxStudio 6.1: offline-first bilingual security and developer toolkit."""
+"""ZervxStudio 6.2: offline-first bilingual assistant with local Qwen support."""
 from __future__ import annotations
 import ast, datetime as dt, hashlib, ipaddress, os, platform, secrets, socket, string
 from local_qwen import download_model, model_status, start_local_model, stop_local_model, local_model_chat, local_ai_available
@@ -187,7 +187,7 @@ class Studio:
         if "help" in text or "مساعدة" in text or "أوامر" in text: return help_text()
         if "version" in text or "الإصدار" in text: return APP_NAME+" v"+VERSION+" — offline edition."
         if "api" in text or "key" in text or "مفتاح" in text:
-            return "ZervxStudio 6.1 has no AI API integration or API-key setup. Core tools run locally."
+            return "ZervxStudio uses a local Qwen model; no cloud AI API key or provider account is needed."
         if local_ai_available():
             try:
                 answer = local_model_chat(prompt, self.history[:-1])
