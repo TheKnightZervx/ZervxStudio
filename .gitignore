@@ -1,0 +1,17 @@
+# Local secrets and settings
+.env
+.env.*
+settings.json
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Android/build output
+.buildozer/
+bin/
+.gradle/
