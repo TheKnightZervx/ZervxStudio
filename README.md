@@ -1,57 +1,78 @@
 # ZervxStudio
 
-**Version:** 0.1.0  
-**Stage:** Android mobile foundation
+**Version:** 0.2.0  
+**Type:** Python terminal tool — not an app
 
-ZervxStudio is a mobile-first AI assistant built with Python and Kivy.
+ZervxStudio is a terminal-first AI assistant. The Python program is the tool; a mobile or desktop app can be built later without replacing its AI engine.
 
-## Current foundation
+## Features
 
-- Mobile chat interface
-- Conversation context during the current session
-- English and Arabic-friendly text handling
-- Configurable OpenAI-compatible chat API endpoint and model
-- Network requests run off the UI thread
-- API key is held in memory and is not written to the settings file
-- Android packaging configuration for Buildozer
+- Interactive terminal chat and conversation context
+- Arabic and English responses (provider/model dependent)
+- Configurable OpenAI-compatible API endpoint and model
+- AI tool calling with an allowlisted local toolset
+- Calculator, local time, directory listing and text-file reading
+- File writing only after visible confirmation
+- Save and load conversation history
+- No shell execution or arbitrary command runner
+- Standard-library-only implementation (Python 3.10+)
 
-## Run on a development machine
+## Setup
 
-Install Python 3.10+ and Kivy, then run:
+1. Clone this repository.
+2. Configure the API endpoint and model:
 
-```bash
-pip install kivy
-python main.py
-```
+   python main.py --configure
 
-Open **Settings** in the app and enter:
-- API base URL, ending in `/v1` for providers that use that convention
-- Model name supported by your provider
-- API key
+3. Set your API key as an environment variable.
 
-The adapter calls `/chat/completions`. It works with providers that implement this compatible request format.
+**Windows PowerShell**
 
-## Build an Android package
+    $env:ZERVX_API_KEY = "your-key"
+    python main.py
 
-Buildozer is best run on Linux. On a Linux environment with Buildozer installed:
+**Linux/macOS**
 
-```bash
-pip install buildozer
-buildozer android debug
-```
+    export ZERVX_API_KEY="your-key"
+    python main.py
 
-The first Android build downloads the Android toolchain and can take a while.
+The key is never written into the project or settings file. Settings are stored at ~/.zervxstudio.json and contain only the API URL and model.
 
-## Security note
+## Commands
 
-This is an early prototype. A key entered in a mobile client can be extracted from a modified device or app process even when it is not saved to disk. Do not ship a public app that embeds a shared API key. Before public release, move provider credentials to a secure backend and have the app authenticate to that backend.
+- /help — show commands
+- /config — change endpoint/model
+- /tools — list available tools
+- /clear — clear current chat
+- /save and /load — save or restore chat history
+- /exit — quit
+
+## Local tool safety
+
+Tools operate inside the directory where ZervxStudio is started:
+
+- calculate — basic arithmetic
+- get_current_time — local date/time
+- list_directory — list entries
+- read_text_file — read a text file
+- write_text_file — write only after asking for terminal confirmation
+
+Paths are restricted to the working directory. Shell and arbitrary process execution are not provided.
+
+## Provider compatibility
+
+The adapter uses the /chat/completions API format and tool calling. Your provider must support both for full tool use. Providers without tool calling may need a compatibility adapter.
+
+## Security
+
+Never commit API keys. If a key was exposed in a chat, screenshot or repository, revoke it and create a replacement. A future public app should use a secure backend instead of embedding a shared key.
 
 ## Roadmap
 
-1. Secure backend and provider selection
-2. Persistent chat history and conversation management
-3. Streaming responses, retry, and stop generation
-4. Voice input and output
-5. Tool calling with explicit user approval
-6. Improved Arabic/RTL layout and accessibility
-7. Android release build and device testing
+1. Provider compatibility and graceful fallback
+2. More tools with explicit permission boundaries
+3. Persistent searchable conversations
+4. Streaming output and cancellation
+5. Plugin architecture for custom tools
+6. Tests and packaging
+7. Optional mobile interface later
