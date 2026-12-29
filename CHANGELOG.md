@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.0
+- Content assistant: titles, description, hashtags, tags, captions, thumbnail text and schedule; English and Arabic; optional local Ollama.
+
 ## 0.8.0
 - Audio: noise reduction, voice enhancement, two-pass loudness, music with ducking, sound effects, fades. Voice/music separation is not included: it needs a large separate AI model.
 

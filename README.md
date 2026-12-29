@@ -16,7 +16,7 @@ Free, local AI video editing and Shorts automation for **Windows 10 and 11**.
 | 6 | Shorts generation | Done |
 | 7 | Subtitles | Done |
 | 8 | Audio enhancement | Done (no voice/music separation) |
-| 9 | Content assistant | Planned |
+| 9 | Content assistant | Done |
 | 10 | Thumbnails | Planned |
 | 11 | YouTube integration | Planned |
 | 12 | Batch processing and projects | Planned |
