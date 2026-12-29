@@ -9,7 +9,7 @@ Free, local AI video editing and Shorts automation for **Windows 10 and 11**.
 | Part | Area | Status |
 |---|---|---|
 | 1 | Cleanup and architecture | Done |
-| 2 | Core foundation and configuration | Planned |
+| 2 | Core foundation and configuration | Done |
 | 3 | Video import and FFmpeg engine | Planned |
 | 4 | Scene detection and analysis | Planned |
 | 5 | Highlight detection | Planned |
