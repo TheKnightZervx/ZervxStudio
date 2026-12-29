@@ -3,15 +3,18 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "zervxstudio"
-version = "0.2.0"
-description = "A terminal-first AI assistant with safe local tools"
+name = "zervx-ai-editor"
+dynamic = ["version"]
+description = "Free, local AI video editing and Shorts automation for Windows"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = []
 
-[project.scripts]
-zervxstudio = "main:main"
+[tool.setuptools.dynamic]
+version = { file = "VERSION" }
 
-[tool.setuptools]
-py-modules = ["main", "ai_engine", "toolkit"]
+[tool.setuptools.packages.find]
+include = ["zervx_ai_editor*"]
+
+[tool.setuptools.package-data]
+zervx_ai_editor = ["VERSION"]

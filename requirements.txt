@@ -1,0 +1,2 @@
+# Runtime dependencies are added by the part that first uses them.
+# FFmpeg (ffmpeg.exe and ffprobe.exe) is required from Part 3: winget install Gyan.FFmpeg

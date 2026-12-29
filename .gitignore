@@ -1,17 +1,30 @@
-# Local secrets and settings
+# Secrets and local settings
 .env
 .env.*
 settings.json
+client_secret*.json
+token*.json
 *.key
 *.pem
 
 # Python
 __pycache__/
 *.py[cod]
+*.egg-info/
 .venv/
 venv/
 
-# Android/build output
-.buildozer/
-bin/
-.gradle/
+# Downloaded models and user media (never commit)
+/models/*
+!/models/README.md
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.webm
+*.db
+*.log
+
+# Build output (no builds until requested)
+build/
+dist/
