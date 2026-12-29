@@ -1,0 +1,89 @@
+import datetime
+import json
+import os
+import tempfile
+import threading
+import unittest
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from unittest import mock
+
+from zervx_ai_editor.youtube import client as yt
+from zervx_ai_editor.youtube.tokens import TokenStore, YouTubeError
+
+
+def fake_store(path):
+    return TokenStore(path, lambda d: d[::-1], lambda d: d[::-1])
+
+
+class YouTubeTests(unittest.TestCase):
+    """Uses a stand-in for Google's servers; no real account is contacted."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.store = fake_store(self.root / "token.bin")
+        self.store.save({"access_token": "a", "expires_at": 9e12})
+        self.video = self.root / "v.mp4"
+        self.video.write_bytes(b"x" * 10)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_upload_requires_approval_and_kids_answer(self):
+        client = yt.YouTubeClient("id", "s", self.store, transport=None)
+        with self.assertRaises(YouTubeError):
+            client.upload(yt.Upload(self.video, "t", made_for_kids=False), approved=False)
+        with self.assertRaises(YouTubeError):
+            yt.Upload(self.video, "t").body()
+
+    def test_schedule_rules(self):
+        later = datetime.datetime.now().astimezone() + datetime.timedelta(days=1)
+        body = yt.Upload(self.video, "t", publish_at=later, made_for_kids=False).body()
+        self.assertTrue(body["status"]["publishAt"].endswith("Z"))
+        with self.assertRaises(YouTubeError):
+            yt.Upload(self.video, "t", publish_at=later, privacy="public",
+                      made_for_kids=False).body()
+
+    def test_resumable_upload_recovers(self):
+        replies = [(200, {"Location": "https://upload/session"}, b""), (503, {}, b""),
+                   (308, {"Range": "bytes=0-3"}, b""), (201, {}, b'{"id":"abc"}')]
+        sent = []
+
+        def transport(method, url, headers, data):
+            sent.append((headers.get("Content-Range"), data))
+            return replies.pop(0)
+
+        client = yt.YouTubeClient("id", "s", self.store, transport, sleep=lambda s: None)
+        video_id = client.upload(yt.Upload(self.video, "t", made_for_kids=False), approved=True)
+        self.assertEqual(video_id, "abc")
+        self.assertEqual([r for r, _ in sent[1:]],
+                         ["bytes 0-9/10", "bytes */10", "bytes 4-9/10"])
+
+    def test_sign_in_with_pkce(self):
+        def transport(method, url, headers, data):
+            fields = dict(urllib.parse.parse_qsl(data.decode()))
+            self.assertTrue(fields["code_verifier"])
+            return 200, {}, json.dumps({"access_token": "new", "refresh_token": "r"}).encode()
+
+        def browser(url):
+            query = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(url).query))
+            back = query["redirect_uri"] + "?code=c&state=" + query["state"]
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            threading.Thread(target=lambda: opener.open(back).read()).start()
+
+        client = yt.YouTubeClient("id", "s", self.store, transport)
+        client.connect(open_browser=browser, timeout=10)
+        self.assertEqual(client.access_token(), "new")
+
+    @unittest.skipUnless(os.name == "nt", "Windows DPAPI")
+    def test_real_dpapi_encrypts(self):
+        store = TokenStore(self.root / "real.bin")
+        store.save({"refresh_token": "very-secret"})
+        self.assertNotIn(b"very-secret", store.path.read_bytes())
+        self.assertEqual(store.load()["refresh_token"], "very-secret")
+
+
+if __name__ == "__main__":
+    unittest.main()

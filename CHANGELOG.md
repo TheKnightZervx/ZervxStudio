@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.11.0
+- YouTube: OAuth sign-in (PKCE), DPAPI-encrypted tokens, channel info, resumable upload, scheduling, status; approval required.
+
 ## 0.10.0
 - Thumbnails: frame selection, 1280x720 effects, English/Arabic text, editable settings, JPG/PNG. Adds Pillow.
 
