@@ -10,7 +10,7 @@ Free, local AI video editing and Shorts automation for **Windows 10 and 11**.
 |---|---|---|
 | 1 | Cleanup and architecture | Done |
 | 2 | Core foundation and configuration | Done |
-| 3 | Video import and FFmpeg engine | Planned |
+| 3 | Video import and FFmpeg engine | Done |
 | 4 | Scene detection and analysis | Planned |
 | 5 | Highlight detection | Planned |
 | 6 | Shorts generation | Planned |
@@ -27,6 +27,6 @@ Free, local AI video editing and Shorts automation for **Windows 10 and 11**.
 
 ## Development (PowerShell)
 
-Requires Python 3.11 or newer.
+Requires Python 3.11 or newer and FFmpeg (`winget install Gyan.FFmpeg`).
 
-    python -m unittest discover -s tests -v
+    python -m unittest discover -s tests -t . -v

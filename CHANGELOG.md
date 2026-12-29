@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.0
+- Video import and validation, frame-accurate cut and join, resolution export, NVENC with CPU fallback, progress and cancel.
+
 ## 0.2.0
 - Settings, data folders, logging, error types, background jobs and SQLite job history.
 

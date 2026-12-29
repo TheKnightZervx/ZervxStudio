@@ -17,6 +17,12 @@ class JobControl:
         self._run.set()
         self._on_progress = on_progress
 
+    def child(self, start: float, share: float) -> "JobControl":
+        """A step of this job: same pause and cancel, progress mapped into a range."""
+        step = JobControl(lambda f: self.progress(start + f * share))
+        step._cancel, step._run = self._cancel, self._run
+        return step
+
     @property
     def cancelled(self) -> bool:
         return self._cancel.is_set()
