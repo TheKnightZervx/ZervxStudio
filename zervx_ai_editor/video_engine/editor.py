@@ -17,7 +17,7 @@ RESOLUTIONS = {"source": None, "2160p": 2160, "1440p": 1440, "1080p": 1080, "720
 
 
 def export_segments(source, segments, output, *, resolution="source", encoder="auto",
-                    quality=20, ffmpeg_dir="", control: JobControl | None = None) -> Path:
+                    quality=20, transition=0.0, ffmpeg_dir="", control: JobControl | None = None) -> Path:
     """Write the (start, end) segments of `source`, in order, to an MP4 or MKV."""
     control = control or JobControl()
     info = probe(source, ffmpeg_dir)
@@ -53,9 +53,22 @@ def export_segments(source, segments, output, *, resolution="source", encoder="a
         done = 0.0
         for index, (start, end) in enumerate(cuts):
             part = control.child(done / total * 0.9, (end - start) / total * 0.9)
+            picture, sound = scale, []
+            length = end - start
+            fade = min(transition, length / 3)
+            if fade > 0 and len(cuts) > 1:      # dip through black between segments
+                fades, audio = [], []
+                if index > 0:
+                    fades.append(f"fade=t=in:d={fade:.3f}")
+                    audio.append(f"afade=t=in:d={fade:.3f}")
+                if index < len(cuts) - 1:
+                    fades.append(f"fade=t=out:st={length - fade:.3f}:d={fade:.3f}")
+                    audio.append(f"afade=t=out:st={length - fade:.3f}:d={fade:.3f}")
+                picture = ",".join([scale, *fades])
+                sound = ["-af", ",".join(audio)]
             run_ffmpeg(["-y", "-ss", f"{start:.3f}", "-i", info.path,
                         "-t", f"{end - start:.3f}", "-map", "0:v:0", "-map", "0:a?",
-                        "-vf", scale, *codec, "-c:a", "pcm_s16le",
+                        "-vf", picture, *sound, *codec, "-c:a", "pcm_s16le",
                         work / f"part{index:05d}.mkv"],
                        ffmpeg_dir=ffmpeg_dir, duration=end - start, control=part)
             done += end - start

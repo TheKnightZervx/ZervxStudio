@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.12.1
+- Automatic edit: punch-in zooms on highlights and dip-to-black transitions between cuts.
+
 ## 0.12.0
 - Batch queue (sequential, cancel, retry, history, pause between steps) and saved projects.
 

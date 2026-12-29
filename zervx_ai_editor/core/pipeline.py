@@ -10,8 +10,9 @@ from zervx_ai_editor.shorts_engine.generator import make_shorts
 from zervx_ai_editor.subtitle_engine import transcribe as speech
 from zervx_ai_editor.subtitle_engine.formats import STYLES
 from zervx_ai_editor.video_engine.autocut import remove_pauses
+from zervx_ai_editor.video_engine.effects import auto_edit
 
-KINDS = {"remove_pauses": "Remove pauses", "shorts": "Make Shorts",
+KINDS = {"auto_edit": "Automatic edit", "remove_pauses": "Remove pauses", "shorts": "Make Shorts",
          "subtitles": "Create subtitles", "enhance_audio": "Enhance audio"}
 
 
@@ -37,6 +38,13 @@ def run_task(kind: str, source, options: dict, settings: Settings,
         return [remove_pauses(source, unused(folder / f"{source.stem} tight.mp4"),
                               noise_db=settings.silence_db, min_silence=settings.min_silence_s,
                               control=control, **video)]
+    if kind == "auto_edit":
+        return [auto_edit(source, unused(folder / f"{source.stem} edited.mp4"),
+                          remove_silence=options.get("remove_silence", True),
+                          zoom=options.get("zoom", True),
+                          transition=options.get("transition", 0.15),
+                          noise_db=settings.silence_db, min_silence=settings.min_silence_s,
+                          control=control, **video)]
     if kind == "enhance_audio":
         return [enhance(source, unused(folder / f"{source.stem} audio.mp4"),
                         AudioOptions(**options.get("audio", {})), control=control, **common)]
