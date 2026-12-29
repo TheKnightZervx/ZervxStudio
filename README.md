@@ -14,7 +14,7 @@ Free, local AI video editing and Shorts automation for **Windows 10 and 11**.
 | 4 | Scene detection and analysis | Done |
 | 5 | Highlight detection | Done |
 | 6 | Shorts generation | Done |
-| 7 | Subtitles | Planned |
+| 7 | Subtitles | Done |
 | 8 | Audio enhancement | Planned |
 | 9 | Content assistant | Planned |
 | 10 | Thumbnails | Planned |

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.7.0
+- Subtitles: Faster-Whisper adapter (English/Arabic, word timing), SRT/ASS export, styles, word highlighting, burn-in.
+
 ## 0.6.0
 - Shorts generation: 15/30/45/60s, 1080x1920, face/movement tracking or whole-picture layout, pause removal, captions and hook text.
 
