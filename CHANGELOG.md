@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.0
+- Shorts generation: 15/30/45/60s, 1080x1920, face/movement tracking or whole-picture layout, pause removal, captions and hook text.
+
 ## 0.5.0
 - Highlight detection from loudness, movement, cuts and transcript phrases. Adds NumPy.
 
