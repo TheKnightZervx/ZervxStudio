@@ -1,0 +1,155 @@
+"""Drives the real window. Runs where Tk and CustomTkinter are available (Windows CI)."""
+import importlib.util
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tests.media import make_video
+from zervx_ai_editor.core.paths import AppPaths
+
+HAVE_GUI = (os.name == "nt" and importlib.util.find_spec("customtkinter") is not None
+            and importlib.util.find_spec("tkinter") is not None)
+
+
+@unittest.skipUnless(HAVE_GUI, "needs Windows, Tk and CustomTkinter")
+class InterfaceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from zervx_ai_editor.interface import app as module
+
+        cls.temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        cls.root = Path(cls.temp.name)
+        cls.video = make_video(cls.root / "v.mp4")
+        cls.errors = []
+        cls.patch = mock.patch.object(module.messagebox, "showerror",
+                                      lambda title, message: cls.errors.append(message))
+        cls.patch.start()
+        cls.app = module.App(AppPaths(cls.root / "home"), splash_ms=0)
+        cls.app.settings.encoder = "cpu"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.app.close()
+        cls.patch.stop()
+        import logging
+        for handler in list(logging.getLogger("zervx_ai_editor").handlers):
+            handler.close()
+        cls.temp.cleanup()
+
+    def setUp(self):
+        self.errors.clear()
+
+    def wait(self):
+        deadline = time.time() + 120
+        while self.app.busy and time.time() < deadline:
+            self.app.update()
+            time.sleep(0.05)
+        for _ in range(10):
+            self.app.update()
+            time.sleep(0.05)
+        self.assertFalse(self.app.busy)
+
+    def page(self, name):
+        self.app.show(name)
+        self.app.update()
+        return self.app.pages[name]
+
+    def test_1_all_sections_open(self):
+        self.assertEqual(len(self.app.pages), 12)
+        for name in self.app.pages:
+            self.page(name)
+        self.assertEqual(self.errors, [])
+
+    def test_2_actions_need_a_video(self):
+        self.app.safely(self.app.pages["Shorts Generator"].generate)
+        self.assertEqual(self.errors, ["Open a video first."])
+
+    def test_3_editor(self):
+        self.app.load_video(self.video)
+        editor = self.page("AI Video Editor")
+        self.app.safely(editor.analyse)
+        self.wait()
+        self.assertEqual(len(editor.timeline.scenes), 2)
+        editor.timeline.seek(0.5)
+        editor.end.set("2")
+        self.app.safely(editor.export)
+        self.wait()
+        self.app.safely(editor.auto_edit)
+        self.wait()
+        self.assertEqual(self.errors, [])
+        outputs = sorted(p.name for p in (self.root / "ZervxAiEditor").glob("*.mp4"))
+        self.assertEqual(outputs, ["v edited.mp4", "v trim.mp4"])
+
+    def test_4_shorts_subtitles_content_thumbnail_audio(self):
+        self.app.load_video(self.video)
+        shorts = self.page("Shorts Generator")
+        shorts.count.set("1")
+        shorts.length.set("15")
+        self.app.safely(shorts.generate)
+        self.wait()
+        subtitles = self.page("AI Subtitles")
+        subtitles.set_text(subtitles.editor, "1\n00:00:00,000 --> 00:00:02,000\ncastle fight\n")
+        self.app.safely(subtitles.burn)
+        self.wait()
+        self.app.transcript = subtitles.segments()
+        content = self.page("AI Content Assistant")
+        self.app.safely(content.generate)
+        self.wait()
+        self.assertIn("castle", content.output.get("1.0", "end").lower())
+        thumbnail = self.page("Thumbnail Generator")
+        self.app.safely(thumbnail.find)
+        self.wait()
+        thumbnail.text.set("WOW")
+        self.app.safely(thumbnail.update_preview)
+        audio = self.page("Audio Studio")
+        self.app.safely(audio.run_enhance)
+        self.wait()
+        self.assertEqual(self.errors, [])
+
+    def test_5_projects_batch_settings_youtube(self):
+        self.app.load_video(self.video)
+        projects = self.page("Project Manager")
+        self.app.safely(projects.save)
+        self.app.safely(projects.open)
+        settings = self.page("Settings")
+        settings.values["quality"].set("23")
+        self.app.safely(settings.save)
+        self.assertEqual(self.app.settings.quality, 23)
+        batch = self.page("Batch Processing")
+        batch.batch().add("remove_pauses", [self.video])
+        self.app.safely(batch.start)
+        self.wait()
+        self.assertEqual(self.app.store.jobs()[-1]["status"], "done")
+        youtube = self.page("YouTube Studio")
+        youtube.file.set(str(self.video))
+        youtube.title_text.set("Test")
+        youtube.kids.set("no")
+        self.app.safely(youtube.queue)
+        self.assertEqual(len(self.app.store.uploads()), 1)
+        self.assertEqual(self.errors, [])
+
+
+class SplashTimingTests(unittest.TestCase):
+    @unittest.skipUnless(HAVE_GUI, "needs Windows, Tk and CustomTkinter")
+    def test_splash_then_window(self):
+        import tkinter as tk
+
+        from zervx_ai_editor.interface.splash import Splash
+
+        root = tk.Tk()
+        root.withdraw()
+        done = []
+        start = time.time()
+        Splash(root, 3000, lambda: done.append(time.time() - start))
+        while not done and time.time() - start < 20:
+            root.update()
+            time.sleep(0.005)
+        root.destroy()
+        self.assertTrue(done and 2.5 < done[0] < 8, done)
+
+
+if __name__ == "__main__":
+    unittest.main()

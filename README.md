@@ -2,7 +2,7 @@
 
 Free, local AI video editing and Shorts automation for **Windows 10 and 11**.
 
-**Status:** early development. There is no runnable application and no installer yet.
+**Status:** in development. Runs from source; no installer or EXE has been built.
 
 ## Roadmap
 
@@ -20,7 +20,7 @@ Free, local AI video editing and Shorts automation for **Windows 10 and 11**.
 | 10 | Thumbnails | Done |
 | 11 | YouTube integration | Done |
 | 12 | Batch processing and projects | Done |
-| 13 | Interface | Planned |
+| 13 | Interface | Done |
 | 14 | Integration testing | Planned |
 | 15 | Performance and fixes | Planned |
 | 16 | Final review and documentation | Planned |
@@ -40,3 +40,13 @@ Requires Python 3.11 or newer and FFmpeg (`winget install Gyan.FFmpeg`).
 
 Pause removal measures the first audio track only. If your microphone is on a
 separate track, results may cut speech, so check the output.
+
+## Run from source (PowerShell)
+
+    python -m venv .venv
+    .venv\Scripts\Activate.ps1
+    pip install -r requirements.txt
+    pip install -r requirements-subtitles.txt   # optional: automatic subtitles
+    python -m zervx_ai_editor
+
+YouTube setup: see [docs/YOUTUBE_SETUP.md](docs/YOUTUBE_SETUP.md).

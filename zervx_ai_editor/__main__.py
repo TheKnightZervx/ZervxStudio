@@ -13,10 +13,22 @@ from zervx_ai_editor.video_engine.probe import probe
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="zervx_ai_editor", description=APP_NAME)
     parser.add_argument("--version", action="version", version=__version__)
-    parser.add_argument("command", choices=["info", "scenes", "silence", "remove-pauses"])
-    parser.add_argument("video")
+    parser.add_argument("command", choices=["gui", "info", "scenes", "silence", "remove-pauses"],
+                        nargs="?", default="gui")
+    parser.add_argument("video", nargs="?")
     parser.add_argument("output", nargs="?")
     args = parser.parse_args(argv)
+    if args.command == "gui":
+        try:
+            from zervx_ai_editor.interface.app import run
+        except ImportError as exc:
+            print(f"The interface needs extra packages: pip install -r requirements.txt ({exc})",
+                  file=sys.stderr)
+            return 1
+        run()
+        return 0
+    if not args.video:
+        parser.error(f"{args.command} needs a video file")
     try:
         if args.command == "info":
             print(probe(args.video))

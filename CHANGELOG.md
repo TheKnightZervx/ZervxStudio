@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.13.0
+- Desktop interface: splash screen, 12 sections, preview, timeline, progress, pause and cancel. Adds CustomTkinter.
+
 ## 0.12.1
 - Automatic edit: punch-in zooms on highlights and dip-to-black transitions between cuts.
 

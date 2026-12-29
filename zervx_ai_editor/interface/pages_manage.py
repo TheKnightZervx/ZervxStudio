@@ -1,0 +1,308 @@
+"""YouTube, batch queue, projects, settings and about."""
+import datetime
+from dataclasses import fields
+from pathlib import Path
+from tkinter import filedialog, messagebox
+
+from zervx_ai_editor import APP_NAME, __version__
+from zervx_ai_editor.config.settings import ENCODERS, Settings, save_settings
+from zervx_ai_editor.core.errors import ZervxError
+from zervx_ai_editor.core.pipeline import KINDS, BatchProcessor
+from zervx_ai_editor.interface.base import Page
+from zervx_ai_editor.youtube.client import Upload, YouTubeClient, read_client_file
+from zervx_ai_editor.youtube.tokens import TokenStore
+
+
+class YouTubePage(Page):
+    title, icon = "YouTube Studio", "▶"
+
+    def build(self):
+        card = self.card("Channel")
+        row = self.row(card)
+        self.client_file = self.entry(row, "OAuth client file",
+                                      self.app.paths.root / "client_secret.json", 360)
+        self.button(row, "Browse", self.browse)
+        row = self.row(card)
+        self.button(row, "Connect", self.connect)
+        self.button(row, "Show channel", self.channel)
+        self.button(row, "Disconnect", self.disconnect, danger=True)
+        self.info = self.note(card, "Setup steps are in docs/YOUTUBE_SETUP.md. Sign-in happens "
+                                    "on Google's page; no password is asked for here.")
+        card = self.card("Add to publishing queue")
+        row = self.row(card)
+        self.file = self.entry(row, "Video file", "", 360)
+        self.button(row, "Browse", self.browse_video)
+        row = self.row(card)
+        self.title_text = self.entry(row, "Title", "", 420)
+        self.description = self.textbox(card, 80)
+        row = self.row(card)
+        self.tags = self.entry(row, "Tags (comma separated)", "", 360)
+        row = self.row(card)
+        self.privacy = self.option(row, "Visibility", ["private", "unlisted", "public"])
+        self.kids = self.option(row, "Made for kids?", ["choose", "no", "yes"])
+        self.when = self.entry(row, "Schedule (YYYY-MM-DD HH:MM)", "", 150)
+        row = self.row(card)
+        self.button(row, "Add to queue", self.queue)
+        card = self.card("Publishing queue")
+        self.list = self.note(card, "")
+        row = self.row(card)
+        self.button(row, "Publish next (asks first)", self.publish)
+        self.button(row, "Check status", self.check_status)
+        self.button(row, "Remove next waiting", self.remove, danger=True)
+
+    def client(self):
+        client_id, secret = read_client_file(self.client_file.get())
+        return YouTubeClient(client_id, secret,
+                             TokenStore(self.app.paths.root / "youtube_token.bin"))
+
+    def browse(self):
+        if path := filedialog.askopenfilename(filetypes=[("JSON", "*.json")]):
+            self.client_file.set(path)
+
+    def browse_video(self):
+        if path := filedialog.askopenfilename():
+            self.file.set(path)
+
+    def connect(self):
+        client = self.client()
+
+        def work(control):
+            client.connect()
+            return client.channel()
+
+        self.app.run_job("Waiting for Google sign-in", work, self.show_channel)
+
+    def channel(self):
+        client = self.client()
+        self.app.run_job("Reading channel", lambda c: client.channel(), self.show_channel)
+
+    def show_channel(self, data):
+        self.info.configure(text=f"{data['title']}  •  subscribers: {data['subscribers']}  •  "
+                                 f"videos: {data['videos']}")
+
+    def disconnect(self):
+        TokenStore(self.app.paths.root / "youtube_token.bin").delete()
+        self.info.configure(text="Disconnected. The saved sign-in was deleted.")
+
+    def data(self):
+        when = self.when.get().strip()
+        if when:
+            try:
+                datetime.datetime.strptime(when, "%Y-%m-%d %H:%M")
+            except ValueError as exc:
+                raise ZervxError("Write the time as YYYY-MM-DD HH:MM.") from exc
+        return {"path": self.file.get().strip(), "title": self.title_text.get().strip(),
+                "description": self.description.get("1.0", "end").strip(),
+                "tags": [t.strip() for t in self.tags.get().split(",") if t.strip()],
+                "privacy": self.privacy.get(), "publish_at": when,
+                "made_for_kids": {"yes": True, "no": False}.get(self.kids.get())}
+
+    @staticmethod
+    def to_upload(data):
+        when = data["publish_at"]
+        return Upload(Path(data["path"]), data["title"], data["description"], data["tags"],
+                      data["privacy"], datetime.datetime.strptime(
+                          when, "%Y-%m-%d %H:%M").astimezone() if when else None,
+                      data["made_for_kids"])
+
+    def queue(self):
+        data = self.data()
+        self.to_upload(data).body()            # validate before queuing
+        if not Path(data["path"]).is_file():
+            raise ZervxError("Choose an existing video file.")
+        self.app.store.add_upload(data)
+        self.on_show()
+
+    def on_show(self):
+        items = self.app.store.uploads()
+        self.list.configure(text="\n".join(
+            f"#{i['id']}  {i['status']:<10} {i['data']['title']}  {i['video_id']}"
+            for i in items[-10:]) or "The queue is empty.")
+
+    def next_waiting(self):
+        item = next((i for i in self.app.store.uploads() if i["status"] != "uploaded"), None)
+        if not item:
+            raise ZervxError("Nothing is waiting to be published.")
+        return item
+
+    def remove(self):
+        self.app.store.remove_upload(self.next_waiting()["id"])
+        self.on_show()
+
+    def publish(self):
+        item = self.next_waiting()
+        data = item["data"]
+        upload = self.to_upload(data)
+        upload.body()
+        when = data["publish_at"] or "immediately"
+        if not messagebox.askyesno(APP_NAME, f"Upload to your channel?\n\n{data['title']}\n"
+                                   f"Visibility: {data['privacy']}\nWhen: {when}"):
+            return
+        client = self.client()
+
+        def work(control):
+            try:
+                video_id = client.upload(upload, approved=True, control=control)
+            except Exception:
+                self.app.store.set_upload(item["id"], "failed")
+                raise
+            self.app.store.set_upload(item["id"], "uploaded", video_id)
+            return video_id
+
+        def done(video_id):
+            self.on_show()
+            self.app.status(f"Uploaded: {video_id}. Check its visibility on YouTube.")
+
+        self.app.run_job("Uploading", work, done)
+
+    def check_status(self):
+        done = [i for i in self.app.store.uploads() if i["video_id"]]
+        if not done:
+            raise ZervxError("Nothing has been uploaded yet.")
+        client, video_id = self.client(), done[-1]["video_id"]
+        self.app.run_job("Checking", lambda c: client.video_status(video_id), lambda s:
+                         self.app.status(f"{video_id}: {s.get('uploadStatus')}, "
+                                         f"{s.get('privacyStatus')} {s.get('processing')}"))
+
+
+class BatchPage(Page):
+    title, icon = "Batch Processing", "⧉"
+
+    def build(self):
+        card = self.card("Add videos")
+        row = self.row(card)
+        self.kind = self.option(row, "Task", list(KINDS.values()))
+        self.button(row, "Choose videos", self.add)
+        row = self.row(card)
+        self.button(row, "Start queue", self.start)
+        self.button(row, "Retry unfinished", self.retry)
+        self.note(card, "Jobs run one after another. Pause and Cancel are at the bottom of the "
+                        "window. Pause takes effect between steps.")
+        self.list = self.note(self.card("History"), "")
+
+    def batch(self):
+        return BatchProcessor(self.app.store, self.app.settings,
+                              models_dir=self.app.paths.models_dir)
+
+    def add(self):
+        paths = filedialog.askopenfilenames(filetypes=[("Video", "*.mp4 *.mkv *.mov *.avi *.webm")])
+        if paths:
+            kind = next(k for k, label in KINDS.items() if label == self.kind.get())
+            self.batch().add(kind, paths)
+            self.on_show()
+
+    def retry(self):
+        if self.app.busy:
+            raise ZervxError("Wait for the current job first.")
+        self.batch().retry()
+        self.on_show()
+
+    def start(self):
+        batch = self.batch()
+
+        def done(summary):
+            self.on_show()
+            self.app.status(f"Queue finished: {summary['done']} done, {summary['failed']} failed.")
+
+        self.app.run_job("Processing queue", batch.run, done)
+
+    def on_show(self):
+        self.list.configure(text="\n".join(
+            f"#{j['id']}  {j['status']:<11} {KINDS.get(j['kind'], j['kind'])}: "
+            f"{Path(j['source']).name}  {j['error'][:80]}"
+            for j in self.app.store.jobs()[-20:]) or "No jobs yet.")
+
+
+class ProjectsPage(Page):
+    title, icon = "Project Manager", "▤"
+
+    def build(self):
+        card = self.card("Projects")
+        row = self.row(card)
+        self.name = self.entry(row, "Name", "", 260)
+        self.button(row, "Save current", self.save)
+        self.button(row, "Open", self.open)
+        self.button(row, "Remove from list", self.delete, danger=True)
+        self.note(card, "A project remembers the video and its subtitles. Removing it never "
+                        "deletes video files.")
+        self.list = self.note(card, "")
+
+    def save(self):
+        info = self.app.need_video()
+        name = self.name.get().strip() or info.path.stem
+        subtitles = [[s.start, s.end, s.text] for s in self.app.transcript]
+        self.app.store.save_project(name, {"video": str(info.path), "subtitles": subtitles})
+        self.name.set(name)
+        self.on_show()
+
+    def get(self):
+        project = self.app.store.projects().get(self.name.get().strip())
+        if project is None:
+            raise ZervxError("Type the name of a saved project.")
+        return project
+
+    def open(self):
+        from zervx_ai_editor.subtitle_engine.model import Segment
+
+        project = self.get()
+        self.app.load_video(project["video"])
+        segments = [Segment(*item) for item in project.get("subtitles", [])]
+        page = self.app.pages["AI Subtitles"]
+        if segments:
+            page.load(segments)
+        self.app.status("Project opened.")
+
+    def delete(self):
+        self.get()
+        self.app.store.delete_project(self.name.get().strip())
+        self.on_show()
+
+    def on_show(self):
+        self.list.configure(text="\n".join(self.app.store.projects()) or "No saved projects.")
+
+
+class SettingsPage(Page):
+    title, icon = "Settings", "⚙"
+    labels = {"ffmpeg_dir": "FFmpeg folder (empty: PATH)",
+              "output_dir": "Output folder (empty: beside video)", "encoder": "Encoder",
+              "quality": "Quality (lower is better)", "silence_db": "Silence level (dB)",
+              "min_silence_s": "Shortest pause (s)", "scene_threshold": "Scene sensitivity"}
+
+    def build(self):
+        card = self.card("Preferences")
+        self.values = {}
+        for item in fields(Settings):
+            row = self.row(card)
+            current = getattr(self.app.settings, item.name)
+            label = self.labels[item.name]
+            self.values[item.name] = (
+                self.option(row, label, ENCODERS, current) if item.name == "encoder"
+                else self.entry(row, label, current, 300 if item.type is str else 80))
+        self.button(self.row(card), "Save settings", self.save)
+
+    def save(self):
+        data = {}
+        try:
+            for item in fields(Settings):
+                text = self.values[item.name].get().strip()
+                data[item.name] = item.type(text) if item.type is not str else text
+        except ValueError as exc:
+            raise ZervxError("A number setting contains text.") from exc
+        settings = Settings(**data)
+        save_settings(settings, self.app.paths.settings_file)
+        # Update in place so everything holding the settings sees the change.
+        for key, value in data.items():
+            setattr(self.app.settings, key, value)
+        self.app.status("Settings saved.")
+
+
+class AboutPage(Page):
+    title, icon = f"About {APP_NAME}", "ⓘ"
+
+    def build(self):
+        card = self.card(f"{APP_NAME} {__version__}")
+        self.note(card, "Free, local AI video editing for Windows 10 and 11.\n\n"
+                        "Built with FFmpeg, OpenCV, NumPy, Pillow, CustomTkinter and, "
+                        "optionally, Faster-Whisper.\n\nHighlights and written suggestions are "
+                        "aids, not guarantees. Review everything before publishing.")
+        self.note(card, f"Data folder: {self.app.paths.root}")

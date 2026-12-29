@@ -20,6 +20,10 @@ class Store:
             "CREATE TABLE IF NOT EXISTS projects("
             "name TEXT PRIMARY KEY, data TEXT NOT NULL,"
             "updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        self._execute(
+            "CREATE TABLE IF NOT EXISTS uploads("
+            "id INTEGER PRIMARY KEY, data TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting',"
+            "video_id TEXT NOT NULL DEFAULT '')")
 
     def _execute(self, sql, params=()):
         with closing(sqlite3.connect(self.path, timeout=10)) as db:
@@ -71,3 +75,18 @@ class Store:
     def delete_project(self, name: str) -> None:
         """Forget a project. Video files are not touched."""
         self._execute("DELETE FROM projects WHERE name=?", (name,))
+
+    def add_upload(self, data: dict) -> int:
+        return self._execute("INSERT INTO uploads(data) VALUES(?)",
+                             (json.dumps(data, ensure_ascii=False),))[0]
+
+    def uploads(self) -> list[dict]:
+        rows = self._execute("SELECT * FROM uploads ORDER BY id")[1]
+        return [{**row, "data": json.loads(row["data"])} for row in rows]
+
+    def set_upload(self, upload_id: int, status: str, video_id: str = "") -> None:
+        self._execute("UPDATE uploads SET status=?, video_id=? WHERE id=?",
+                      (status, video_id, upload_id))
+
+    def remove_upload(self, upload_id: int) -> None:
+        self._execute("DELETE FROM uploads WHERE id=?", (upload_id,))
