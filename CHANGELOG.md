@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.0
+- Scene detection (FFmpeg scene score), silence detection, automatic pause removal and a developer command line.
+
 ## 0.3.0
 - Video import and validation, frame-accurate cut and join, resolution export, NVENC with CPU fallback, progress and cancel.
 

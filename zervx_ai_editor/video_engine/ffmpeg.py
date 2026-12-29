@@ -30,7 +30,7 @@ def find_tool(name: str, ffmpeg_dir: str = "") -> str:
 
 
 def run_ffmpeg(args, *, ffmpeg_dir="", duration=None, control: JobControl | None = None,
-               loglevel="error") -> str:
+               loglevel="error", log_failure=True) -> str:
     """Run ffmpeg and return its log output. `duration` enables progress reports."""
     control = control or JobControl()
     control.checkpoint()
@@ -68,7 +68,8 @@ def run_ffmpeg(args, *, ffmpeg_dir="", duration=None, control: JobControl | None
     if control.cancelled:
         raise CancelledError("The operation was cancelled.")
     if code != 0:
-        log.error("ffmpeg failed (%s): %s", code, output[-4000:])
+        if log_failure:
+            log.error("ffmpeg failed (%s): %s", code, output[-4000:])
         lines = [line for line in output.splitlines() if line.strip()]
         raise FFmpegError("FFmpeg failed: " + " | ".join(lines[-3:]))
     return output

@@ -1,0 +1,44 @@
+"""Developer command line, to try the engines on real videos before the interface exists."""
+import argparse
+import sys
+
+from zervx_ai_editor import APP_NAME, __version__
+from zervx_ai_editor.core.errors import ZervxError
+from zervx_ai_editor.core.jobs import JobControl
+from zervx_ai_editor.video_engine.analysis import detect_scenes, detect_silence
+from zervx_ai_editor.video_engine.autocut import remove_pauses
+from zervx_ai_editor.video_engine.probe import probe
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="zervx_ai_editor", description=APP_NAME)
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("command", choices=["info", "scenes", "silence", "remove-pauses"])
+    parser.add_argument("video")
+    parser.add_argument("output", nargs="?")
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "info":
+            print(probe(args.video))
+        elif args.command == "scenes":
+            for start, end in detect_scenes(args.video):
+                print(f"{start:9.2f} - {end:9.2f}")
+        elif args.command == "silence":
+            for start, end in detect_silence(args.video):
+                print(f"{start:9.2f} - {end:9.2f}")
+        else:
+            if not args.output:
+                parser.error("remove-pauses needs an output file")
+            show = JobControl(lambda f: print(f"\r{f:4.0%}", end="", flush=True))
+            print("\nSaved:", remove_pauses(args.video, args.output, control=show))
+    except ZervxError as exc:
+        print("Error:", exc, file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("\nCancelled.", file=sys.stderr)
+        return 130
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -10,7 +10,7 @@ def nvenc_works(ffmpeg_dir: str = "") -> bool:
     """A listed encoder may still fail without a GPU or driver, so try it."""
     try:
         run_ffmpeg(["-f", "lavfi", "-i", "color=size=256x256:rate=30:duration=0.2",
-                    "-c:v", "h264_nvenc", "-f", "null", "-"], ffmpeg_dir=ffmpeg_dir)
+                    "-c:v", "h264_nvenc", "-f", "null", "-"], ffmpeg_dir=ffmpeg_dir, log_failure=False)
         return True
     except FFmpegError:
         return False

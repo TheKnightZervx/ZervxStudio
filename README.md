@@ -11,7 +11,7 @@ Free, local AI video editing and Shorts automation for **Windows 10 and 11**.
 | 1 | Cleanup and architecture | Done |
 | 2 | Core foundation and configuration | Done |
 | 3 | Video import and FFmpeg engine | Done |
-| 4 | Scene detection and analysis | Planned |
+| 4 | Scene detection and analysis | Done |
 | 5 | Highlight detection | Planned |
 | 6 | Shorts generation | Planned |
 | 7 | Subtitles | Planned |
@@ -30,3 +30,13 @@ Free, local AI video editing and Shorts automation for **Windows 10 and 11**.
 Requires Python 3.11 or newer and FFmpeg (`winget install Gyan.FFmpeg`).
 
     python -m unittest discover -s tests -t . -v
+
+## Try the video engine (developer command line)
+
+    python -m zervx_ai_editor info video.mp4
+    python -m zervx_ai_editor scenes video.mp4
+    python -m zervx_ai_editor silence video.mp4
+    python -m zervx_ai_editor remove-pauses video.mp4 output.mp4
+
+Pause removal measures the first audio track only. If your microphone is on a
+separate track, results may cut speech, so check the output.
