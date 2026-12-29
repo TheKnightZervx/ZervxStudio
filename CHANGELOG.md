@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.0
+- Audio: noise reduction, voice enhancement, two-pass loudness, music with ducking, sound effects, fades. Voice/music separation is not included: it needs a large separate AI model.
+
 ## 0.7.0
 - Subtitles: Faster-Whisper adapter (English/Arabic, word timing), SRT/ASS export, styles, word highlighting, burn-in.
 
