@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.0
+- Highlight detection from loudness, movement, cuts and transcript phrases. Adds NumPy.
+
 ## 0.4.0
 - Scene detection (FFmpeg scene score), silence detection, automatic pause removal and a developer command line.
 

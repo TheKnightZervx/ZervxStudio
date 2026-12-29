@@ -30,7 +30,7 @@ def find_tool(name: str, ffmpeg_dir: str = "") -> str:
 
 
 def run_ffmpeg(args, *, ffmpeg_dir="", duration=None, control: JobControl | None = None,
-               loglevel="error", log_failure=True) -> str:
+               loglevel="error", log_failure=True, cwd=None) -> str:
     """Run ffmpeg and return its log output. `duration` enables progress reports."""
     control = control or JobControl()
     control.checkpoint()
@@ -39,7 +39,7 @@ def run_ffmpeg(args, *, ffmpeg_dir="", duration=None, control: JobControl | None
     # stderr goes to a file so a chatty run can never fill a pipe and hang.
     with tempfile.TemporaryFile() as errors:
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors,
-                                   creationflags=NO_WINDOW)
+                                   creationflags=NO_WINDOW, cwd=cwd)
         finished = threading.Event()
 
         def watch_for_cancel():

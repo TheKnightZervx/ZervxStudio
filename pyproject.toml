@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Free, local AI video editing and Shorts automation for Windows"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["numpy>=1.26"]
 
 [tool.setuptools.dynamic]
 version = { file = "VERSION" }
