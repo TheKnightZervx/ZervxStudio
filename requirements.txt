@@ -2,3 +2,4 @@
 # FFmpeg (ffmpeg.exe and ffprobe.exe) is required from Part 3: winget install Gyan.FFmpeg
 numpy>=1.26
 opencv-python-headless>=4.9
+Pillow>=10

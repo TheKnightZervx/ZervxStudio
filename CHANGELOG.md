@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.0
+- Thumbnails: frame selection, 1280x720 effects, English/Arabic text, editable settings, JPG/PNG. Adds Pillow.
+
 ## 0.9.0
 - Content assistant: titles, description, hashtags, tags, captions, thumbnail text and schedule; English and Arabic; optional local Ollama.
 
