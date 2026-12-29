@@ -16,6 +16,10 @@ class Store:
             "id INTEGER PRIMARY KEY, kind TEXT NOT NULL, source TEXT NOT NULL,"
             "options TEXT NOT NULL, status TEXT NOT NULL, error TEXT NOT NULL DEFAULT '',"
             "created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        self._execute(
+            "CREATE TABLE IF NOT EXISTS projects("
+            "name TEXT PRIMARY KEY, data TEXT NOT NULL,"
+            "updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
 
     def _execute(self, sql, params=()):
         with closing(sqlite3.connect(self.path, timeout=10)) as db:
@@ -47,3 +51,23 @@ class Store:
         count = len(self.jobs("running"))
         self._execute("UPDATE jobs SET status='interrupted' WHERE status='running'")
         return count
+
+    def job(self, job_id: int) -> dict | None:
+        rows = self._execute("SELECT * FROM jobs WHERE id=?", (job_id,))[1]
+        return {**rows[0], "options": json.loads(rows[0]["options"])} if rows else None
+
+    def save_project(self, name: str, data: dict) -> None:
+        if not name.strip():
+            raise ValueError("A project needs a name.")
+        self._execute(
+            "INSERT INTO projects(name, data) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET "
+            "data=excluded.data, updated=CURRENT_TIMESTAMP",
+            (name.strip(), json.dumps(data, ensure_ascii=False)))
+
+    def projects(self) -> dict[str, dict]:
+        rows = self._execute("SELECT name, data FROM projects ORDER BY updated DESC, name")[1]
+        return {row["name"]: json.loads(row["data"]) for row in rows}
+
+    def delete_project(self, name: str) -> None:
+        """Forget a project. Video files are not touched."""
+        self._execute("DELETE FROM projects WHERE name=?", (name,))

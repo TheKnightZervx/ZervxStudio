@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.12.0
+- Batch queue (sequential, cancel, retry, history, pause between steps) and saved projects.
+
 ## 0.11.0
 - YouTube: OAuth sign-in (PKCE), DPAPI-encrypted tokens, channel info, resumable upload, scheduling, status; approval required.
 
