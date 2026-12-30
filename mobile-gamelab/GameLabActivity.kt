@@ -21,7 +21,7 @@ import java.io.FileOutputStream
 class GameLabActivity : Activity() {
     private lateinit var output: TextView
     private val purple = 0xFFB36BFF.toInt()
-    private val background = 0xFF090711.toInt()
+    private val screenBackground = 0xFF090711.toInt()
     private val panel = 0xFF171124.toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,7 +33,7 @@ class GameLabActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(22, 28, 22, 22)
-            setBackgroundColor(background)
+            setBackgroundColor(screenBackground)
         }
         val title = TextView(this).apply {
             text = "ZERVX  /  GAMELAB"
