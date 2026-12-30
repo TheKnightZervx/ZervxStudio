@@ -1,0 +1,67 @@
+name: Build Zervx AI APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ZervxAi.zip"
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Extract Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/source"
+          unzip -q "$GITHUB_WORKSPACE/ZervxAi.zip" -d "$GITHUB_WORKSPACE/source"
+          SETTINGS_FILE="$(find "$GITHUB_WORKSPACE/source" -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -not -path '*/.gradle/*' | head -n 1)"
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "::error::Could not find settings.gradle or settings.gradle.kts in the ZIP."
+            echo "Check that ZervxAi.zip contains the Android project files."
+            exit 1
+          fi
+          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found Android project at: $PROJECT_DIR"
+          if [ ! -f "$PROJECT_DIR/gradlew" ]; then
+            echo "::error::Gradle wrapper (gradlew) was not found beside the settings file."
+            exit 1
+          fi
+          chmod +x "$PROJECT_DIR/gradlew"
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Prepare APK artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="$(find "$PROJECT_DIR" -type f -path '*/build/outputs/apk/debug/*.apk' | head -n 1)"
+          if [ -z "$APK_PATH" ]; then
+            echo "::error::Build finished but no debug APK was found."
+            exit 1
+          fi
+          cp "$APK_PATH" "$GITHUB_WORKSPACE/ZervxAI-debug.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZervxAI-debug-apk
+          path: ZervxAI-debug.apk
+          if-no-files-found: error
