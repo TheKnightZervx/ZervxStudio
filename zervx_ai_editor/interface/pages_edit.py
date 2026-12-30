@@ -130,8 +130,10 @@ class VideoEditor(Page):
 
     def play(self):
         info = self.app.need_video()
-        source_time = self.timeline.model.source_time_at(self.timeline.marker)
-        self.preview.play_file(info.path, source_time or 0.0)
+        segments = self.timeline.model.playback_segments_from(self.timeline.marker)
+        if not segments:
+            raise ZervxError("Move the playhead onto a clip before starting preview.")
+        self.preview.play_file(info.path, segments=segments)
 
     def analyse(self):
         info, settings = self.app.need_video(), self.app.settings
