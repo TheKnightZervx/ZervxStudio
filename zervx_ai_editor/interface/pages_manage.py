@@ -152,6 +152,8 @@ class YouTubePage(Page):
         webbrowser.open("https://www.youtube.com/watch?v=" + video_id)
 
     def disconnect(self):
+        if self.app.busy:
+            raise ZervxError("Wait for the current job to finish or cancel it before disconnecting YouTube.")
         TokenStore(self.app.paths.root / "youtube_token.bin").delete()
         self.video_items.clear()
         self.video_menu.configure(values=["Load channel videos first"])
