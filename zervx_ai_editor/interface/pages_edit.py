@@ -128,10 +128,13 @@ class VideoEditor(Page):
             start, end = float(self.start.get()), float(self.end.get())
         except ValueError as exc:
             raise ZervxError("Start and end must be numbers of seconds.") from exc
-        output = unused(output_folder(info.path, settings) / f"{info.path.stem} trim.mp4")
+        clips = self.timeline.model.export_segments()
+        if len(clips) == 1 and clips[0] == (0.0, info.duration):
+            clips = [(start, end)]
+        output = unused(output_folder(info.path, settings) / f"{info.path.stem} edit.mp4")
         resolution = self.resolution.get()
         self.app.run_job("Exporting", lambda c: [export_segments(
-            info.path, [(start, end)], output, resolution=resolution,
+            info.path, clips, output, resolution=resolution,
             encoder=settings.encoder, quality=settings.quality,
             ffmpeg_dir=settings.ffmpeg_dir, control=c)], self.app.saved)
 
