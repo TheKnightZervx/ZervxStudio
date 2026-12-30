@@ -12,7 +12,7 @@ permissions:
 
 # Keep only the newest run for this PR/branch; stale commits are superseded.
 concurrency:
-  group: windows-ci-${{ github.event.pull_request.number || github.ref }}
+  group: windows-ci-v2-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
