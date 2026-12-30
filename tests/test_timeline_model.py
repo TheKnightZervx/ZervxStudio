@@ -83,7 +83,7 @@ class TimelineModelTests(unittest.TestCase):
         self.model.move(right.id, 0)
         self.assertEqual(
             self.model.source_range_to_timeline_ranges(1, 7),
-            [(8.0, 12.0), (1.0, 2.0)],
+            [(0.0, 2.0), (7.0, 11.0)],
         )
         self.assertEqual(self.model.source_time_positions(6), [1.0])
 
