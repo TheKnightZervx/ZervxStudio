@@ -48,6 +48,24 @@ class TimelineModelTests(unittest.TestCase):
         self.assertEqual(self.model.export_segments(), [(0.0, 4.0), (5.0, 12.0)])
         self.assertEqual(right.timeline_start, 4.0)
 
+    def test_timeline_duration_tracks_edits(self):
+        self.assertEqual(self.model.timeline_duration, 12.0)
+        self.model.trim(self.first, source_start=2, source_end=10)
+        self.assertEqual(self.model.timeline_duration, 8.0)
+
+    def test_source_time_mapping_tracks_reordered_clips(self):
+        right = self.model.split(self.first, 5)
+        self.model.move(right.id, 0)
+        self.assertEqual(self.model.source_time_at(1.0), 6.0)
+        self.assertEqual(self.model.source_time_at(8.0), 1.0)
+        self.assertIsNone(self.model.source_time_at(12.0))
+
+    def test_timeline_duration_updates_after_delete(self):
+        right = self.model.split(self.first, 5)
+        self.model.delete(self.first)
+        self.assertEqual(self.model.timeline_duration, 7.0)
+        self.assertEqual(self.model.source_time_at(1.0), 6.0)
+
     def test_move_changes_export_order_and_closes_gap(self):
         right = self.model.split(self.first, 5)
         self.model.move(right.id, 0)
