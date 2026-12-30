@@ -31,7 +31,7 @@ class _VideoTestCase(unittest.TestCase):
 
 class ActiveCancellationTests(_VideoTestCase):
     def test_cancel_kills_an_active_ffmpeg_export_process(self):
-        """Cancellation is requested only after the FFmpeg child is running."""
+        """Cancellation is requested while a throttled FFmpeg child is live."""
         output = self.root / "cancelled.mp4"
         control = JobControl()
         ffmpeg_started = threading.Event()
@@ -40,15 +40,21 @@ class ActiveCancellationTests(_VideoTestCase):
         original_popen = ffmpeg_mod.subprocess.Popen
 
         def tracking_popen(*args, **kwargs):
-            process = original_popen(*args, **kwargs)
-            executable = Path(str(args[0][0])).name.lower()
+            command = list(args[0])
+            executable = Path(str(command[0])).name.lower()
             if executable.startswith("ffmpeg"):
+                # Throttle input to real time so the child cannot finish between
+                # the live-process check and the cancellation request.
+                if "-i" in command:
+                    command.insert(command.index("-i"), "-re")
+                process = original_popen(command, *args[1:], **kwargs)
                 state["process"] = process
                 ffmpeg_started.set()
                 # Hold the wrapper after the OS process has started, ensuring
-                # the test cancels a live FFmpeg child, not ffprobe or a later step.
+                # cancellation targets a live FFmpeg child, not ffprobe.
                 allow_popen_to_return.wait(timeout=15)
-            return process
+                return process
+            return original_popen(*args, **kwargs)
 
         def export():
             try:
@@ -141,6 +147,45 @@ class DestinationFailureTests(_VideoTestCase):
         self.assertEqual(list(self.root.glob("*.partial-*")), [])
         self.assertEqual(list(self.root.glob(".zervx-*")), [])
 
+    @unittest.skipUnless(os.name == "nt", "A real Windows sharing-mode lock is required")
+    def test_real_windows_destination_lock_preserves_existing_file(self):
+        import ctypes
+        from ctypes import wintypes
+
+        output = self.root / "locked-destination.mp4"
+        original = b"KEEP THIS ORIGINAL FILE"
+        output.write_bytes(original)
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        create_file = kernel32.CreateFileW
+        create_file.argtypes = (
+            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+            wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+        )
+        create_file.restype = wintypes.HANDLE
+        close_handle = kernel32.CloseHandle
+        close_handle.argtypes = (wintypes.HANDLE,)
+        close_handle.restype = wintypes.BOOL
+
+        # Permit read/write sharing, but deliberately deny FILE_SHARE_DELETE.
+        handle = create_file(
+            str(output), 0x80000000, 0x00000001 | 0x00000002,
+            None, 3, 0x00000080, None,
+        )
+        invalid_handle = wintypes.HANDLE(-1).value
+        if handle == invalid_handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+
+        try:
+            with self.assertRaises(PermissionError):
+                export_segments(self.video, [(0, 1)], output, encoder="cpu")
+        finally:
+            close_handle(handle)
+
+        self.assertEqual(output.read_bytes(), original)
+        self.assertEqual(list(self.root.glob("*.partial-*")), [])
+        self.assertEqual(list(self.root.glob(".zervx-*")), [])
+
     def test_read_only_destination_directory_fails_cleanly(self):
         if os.name == "nt":
             self.skipTest("POSIX directory mode bits are not enforced consistently on Windows")
@@ -157,6 +202,7 @@ class DestinationFailureTests(_VideoTestCase):
             self.assertEqual(list(destination.iterdir()), [])
         finally:
             os.chmod(destination, 0o700)
+
 
 class MissingAudioPauseRemovalTests(_VideoTestCase):
     def test_video_without_audio_is_kept_and_exported(self):
