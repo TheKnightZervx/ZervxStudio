@@ -3,6 +3,7 @@
 Each segment is re-encoded for frame-accurate cuts, with uncompressed audio in the
 intermediate files so that joins do not drift out of sync.
 """
+import math
 import os
 import tempfile
 from pathlib import Path
@@ -29,8 +30,16 @@ def export_segments(source, segments, output, *, resolution="source", encoder="a
     if resolution not in RESOLUTIONS:
         raise MediaError(f"Resolution must be one of: {', '.join(RESOLUTIONS)}")
     cuts = []
-    for start, end in segments:
-        start, end = max(0.0, float(start)), min(info.duration, float(end))
+    for segment in segments:
+        if not isinstance(segment, (list, tuple)) or len(segment) != 2:
+            raise MediaError("Each export segment must contain a start and end time.")
+        try:
+            start, end = float(segment[0]), float(segment[1])
+        except (TypeError, ValueError) as exc:
+            raise MediaError("Export segment times must be numbers.") from exc
+        if not math.isfinite(start) or not math.isfinite(end) or end <= start:
+            raise MediaError("Export segment times must be finite and end after start.")
+        start, end = max(0.0, start), min(info.duration, end)
         if end - start >= 0.05:
             cuts.append((start, end))
     if not cuts:
