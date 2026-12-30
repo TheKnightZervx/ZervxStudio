@@ -29,6 +29,25 @@ class TimelineModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.model.trim(self.first, source_end=13)
 
+    def test_trim_right_ripples_following_clip_left(self):
+        right = self.model.split(self.first, 5)
+        self.model.trim(self.first, source_end=3)
+        self.assertEqual([clip.timeline_start for clip in self.model.clips], [0.0, 3.0])
+        self.assertEqual(self.model.export_segments(), [(0.0, 3.0), (5.0, 12.0)])
+        self.assertEqual(right.timeline_end, 10.0)
+
+    def test_trim_left_ripples_following_clip_left(self):
+        right = self.model.split(self.first, 5)
+        self.model.trim(right.id, source_start=7)
+        self.assertEqual([clip.timeline_start for clip in self.model.clips], [0.0, 5.0])
+        self.assertEqual(self.model.export_segments(), [(0.0, 5.0), (7.0, 12.0)])
+
+    def test_split_then_trim_preserves_export_order(self):
+        right = self.model.split(self.first, 5)
+        self.model.trim(self.first, source_end=4)
+        self.assertEqual(self.model.export_segments(), [(0.0, 4.0), (5.0, 12.0)])
+        self.assertEqual(right.timeline_start, 4.0)
+
     def test_move_changes_export_order_and_closes_gap(self):
         right = self.model.split(self.first, 5)
         self.model.move(right.id, 0)
