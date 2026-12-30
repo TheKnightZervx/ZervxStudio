@@ -45,10 +45,21 @@ class App(ctk.CTk):
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        sidebar = ctk.CTkFrame(self, width=238, fg_color=theme.SIDEBAR, corner_radius=0,\n                              border_width=1, border_color=theme.BORDER)
+        sidebar = ctk.CTkFrame(self, width=238, fg_color=theme.SIDEBAR, corner_radius=0,
+                              border_width=1, border_color=theme.BORDER)
         sidebar.grid(row=0, column=0, rowspan=2, sticky="ns")
-        ctk.CTkLabel(sidebar, text=APP_NAME, font=(theme.FONT, 19, "bold"),
-                     text_color=theme.BLUE).pack(padx=18, pady=(18, 14))
+        brand = ctk.CTkFrame(sidebar, fg_color="transparent")
+        brand.pack(fill="x", padx=16, pady=(20, 22))
+        ctk.CTkLabel(brand, text="Z", width=38, height=38, corner_radius=10,
+                     fg_color=theme.GOLD, text_color=theme.BACKGROUND,
+                     font=(theme.FONT, 25, "bold")).pack(side="left", padx=(0, 10))
+        brand_text = ctk.CTkFrame(brand, fg_color="transparent")
+        brand_text.pack(side="left", fill="x", expand=True)
+        ctk.CTkLabel(brand_text, text="ZervxAiEditor", font=(theme.FONT, 17, "bold"),
+                     text_color=theme.TEXT).pack(anchor="w")
+        ctk.CTkLabel(brand_text, text="EDIT  •  CREATE  •  INSPIRE",
+                     font=(theme.FONT, 8, "bold"), text_color=theme.GOLD).pack(anchor="w", pady=(2, 0))
+        ctk.CTkFrame(sidebar, height=1, fg_color=theme.BORDER).pack(fill="x", padx=14, pady=(0, 12))
         area = ctk.CTkFrame(self, fg_color=theme.BACKGROUND)
         area.grid(row=0, column=1, sticky="nsew")
         area.grid_columnconfigure(0, weight=1)
@@ -98,7 +109,7 @@ class App(ctk.CTk):
 
     def show(self, title: str) -> None:
         for name, button in self.nav.items():
-            button.configure(fg_color=theme.PURPLE if name == title else "transparent")
+            button.configure(fg_color=theme.GOLD if name == title else "transparent")
         self.pages[title].tkraise()
         self.safely(self.pages[title].on_show)
 
