@@ -54,8 +54,9 @@ class YouTubeTests(unittest.TestCase):
 
     def test_video_list_limit_is_validated(self):
         client = yt.YouTubeClient("id", "s", self.store, transport=None)
-        with self.assertRaises(YouTubeError):
-            client.my_videos(0)
+        for invalid in (0, 51, True, 1.5, "10"):
+            with self.subTest(limit=invalid), self.assertRaises(YouTubeError):
+                client.my_videos(invalid)
 
     def test_upload_requires_approval_and_kids_answer(self):
         client = yt.YouTubeClient("id", "s", self.store, transport=None)
