@@ -31,6 +31,49 @@ class YouTubeTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_token_store_rejects_malformed_decrypted_data(self):
+        invalid_payloads = (
+            b"[]",
+            b"{}",
+            b'{"access_token": "", "expires_at": 1}',
+            b'{"access_token": "valid", "expires_at": NaN}',
+            b'{"access_token": "valid", "refresh_token": 7, "expires_at": 1}',
+        )
+        for payload in invalid_payloads:
+            with self.subTest(payload=payload):
+                path = self.root / "malformed-token.bin"
+                path.write_bytes(payload[::-1])
+                with self.assertRaises(YouTubeError):
+                    fake_store(path).load()
+
+    def test_token_store_rejects_invalid_data_before_encryption(self):
+        invalid_tokens = (
+            [],
+            {},
+            {"access_token": ""},
+            {"access_token": "valid", "expires_at": float("inf")},
+            {"access_token": "valid", "refresh_token": 4},
+        )
+        for token in invalid_tokens:
+            with self.subTest(token=token), self.assertRaises(YouTubeError):
+                fake_store(self.root / "invalid-token.bin").save(token)
+
+    def test_token_store_rejects_oversized_ciphertext(self):
+        path = self.root / "large-token.bin"
+        path.write_bytes(b"x" * (TokenStore.MAX_TOKEN_BYTES + 1))
+        with self.assertRaises(YouTubeError):
+            fake_store(path).load()
+
+    def test_token_store_delete_removes_stale_temporary_file(self):
+        path = self.root / "token.bin"
+        store = fake_store(path)
+        store.save({"access_token": "valid", "expires_at": 100})
+        temp = path.with_name(path.name + ".tmp")
+        temp.write_bytes(b"stale")
+        store.delete()
+        self.assertFalse(path.exists())
+        self.assertFalse(temp.exists())
+
     def test_lists_recent_channel_uploads(self):
         replies = [
             {"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "PL123"}}}]},
