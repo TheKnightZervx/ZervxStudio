@@ -192,7 +192,9 @@ class TimelineModelTests(unittest.TestCase):
 
     def test_playback_segments_start_inside_later_clip(self):
         self.model.set_segments([(5, 9), (0, 3)])
-        self.assertEqual(self.model.playback_segments_from(5), [(0.0, 3.0)])
+        # The first clip occupies timeline 0-4 and the second 4-7;
+        # at timeline 5, playback resumes one second into source range 0-3.
+        self.assertEqual(self.model.playback_segments_from(5), [(1.0, 3.0)])
 
     def test_playback_segments_at_end_are_empty(self):
         self.assertEqual(self.model.playback_segments_from(12), [])
