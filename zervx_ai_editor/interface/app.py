@@ -109,7 +109,7 @@ class App(ctk.CTk):
 
     def show(self, title: str) -> None:
         for name, button in self.nav.items():
-            button.configure(fg_color=theme.GOLD if name == title else "transparent")
+            button.configure(fg_color=theme.GOLD if name == title else "transparent",\n                              text_color=theme.BACKGROUND if name == title else theme.TEXT)
         self.pages[title].tkraise()
         self.safely(self.pages[title].on_show)
 
