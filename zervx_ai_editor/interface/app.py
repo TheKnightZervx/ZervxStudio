@@ -221,6 +221,12 @@ class App(ctk.CTk):
         if self.busy and not messagebox.askyesno(APP_NAME, "A job is running. Stop it and quit?"):
             return
         self.cancel()
+        # Preview decoding runs in its own worker pool; stop its callbacks before
+        # destroying Tk widgets so a late frame cannot touch a dead window.
+        editor = self.pages.get("AI Video Editor")
+        preview = getattr(editor, "preview", None)
+        if preview is not None:
+            preview.close()
         self.runner.shutdown()
         self.destroy()
 
