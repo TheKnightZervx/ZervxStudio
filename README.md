@@ -21,7 +21,7 @@ Free, local AI video editing and Shorts automation for **Windows 10 and 11**.
 | 11 | YouTube integration | Done |
 | 12 | Batch processing and projects | Done |
 | 13 | Interface | Done |
-| 14 | Integration testing | Planned |
+| 14 | Integration testing | Done |
 | 15 | Performance and fixes | Planned |
 | 16 | Final review and documentation | Planned |
 

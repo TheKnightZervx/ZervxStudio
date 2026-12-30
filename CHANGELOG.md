@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.0
+- Integration tests: full workflow, all five input formats, no audio, multiple tracks, odd sizes, rotated and damaged files.
+
 ## 0.13.0
 - Desktop interface: splash screen, 12 sections, preview, timeline, progress, pause and cancel. Adds CustomTkinter.
 
