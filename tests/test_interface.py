@@ -202,15 +202,37 @@ class InterfaceTests(unittest.TestCase):
 
     def test_7_preview_playback_runs_off_ui_thread_and_stops(self):
         preview = self.app.pages["AI Video Editor"].preview
-        preview.play_file(self.video, 0.0)
-        worker = preview._play_thread
-        self.assertIsNotNone(worker)
-        self.assertTrue(worker.is_alive(), "playback decoder did not start")
-        deadline = time.time() + 3
-        while preview._play_queue is not None and time.time() < deadline:
-            self.app.update()
-            time.sleep(0.02)
-        preview.stop_playback()
+        read_started = __import__("threading").Event()
+        release_read = __import__("threading").Event()
+
+        class SlowCapture:
+            def isOpened(self):
+                return True
+
+            def get(self, _property):
+                return 30.0
+
+            def set(self, _property, _value):
+                return True
+
+            def read(self):
+                read_started.set()
+                release_read.wait(3)
+                return False, None
+
+            def release(self):
+                pass
+
+        with mock.patch("zervx_ai_editor.interface.widgets.cv2.VideoCapture",
+                        return_value=SlowCapture()):
+            preview.play_file(self.video, 0.0)
+            worker = preview._play_thread
+            self.assertIsNotNone(worker)
+            self.assertTrue(read_started.wait(3), "decoder did not begin reading")
+            self.assertTrue(worker.is_alive(), "decoder should still be waiting on the fake frame")
+            preview.stop_playback()
+            release_read.set()
+            worker.join(3)
         self.assertFalse(worker.is_alive(), "playback decoder survived Stop")
 
     def test_8_preview_finishes_when_frame_queue_is_full(self):
@@ -251,21 +273,24 @@ class InterfaceTests(unittest.TestCase):
 
     def test_9_preview_reports_decoder_open_errors(self):
         preview = self.app.pages["AI Video Editor"].preview
+        released = __import__("threading").Event()
 
         class FailedCapture:
             def isOpened(self):
                 return False
 
             def release(self):
-                pass
+                released.set()
 
         with mock.patch("zervx_ai_editor.interface.widgets.cv2.VideoCapture",
                         return_value=FailedCapture()):
             preview.play_file(self.video, 0.0)
+            self.assertTrue(released.wait(3), "failed decoder did not close its capture")
             deadline = time.time() + 3
-            while preview._play_queue is not None and time.time() < deadline:
+            while preview._play_session is not None and time.time() < deadline:
                 self.app.update()
-                time.sleep(0.01)
+                time.sleep(0.02)
+            self.app.update()
 
         self.assertIsNone(preview._play_queue)
         self.assertIn("could not open", preview.label.cget("text").lower())
