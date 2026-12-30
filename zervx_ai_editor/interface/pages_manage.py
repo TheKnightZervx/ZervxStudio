@@ -468,7 +468,11 @@ class SettingsPage(Page):
                 APP_NAME,
                 "Remove the saved YouTube sign-in and choose another Google account next time?"):
             return
-        TokenStore(self.app.paths.root / "youtube_token.bin").delete()
+        # Reuse the YouTube page's disconnect flow so the saved credential and
+        # all channel-specific UI state are cleared together. This prevents a
+        # previous account's videos from remaining selectable after a switch.
+        youtube = self.app.pages["YouTube Studio"]
+        youtube.disconnect()
         self.app.show("YouTube Studio")
         self.app.status("YouTube account disconnected. Select Connect and sign in with another account.")
 
