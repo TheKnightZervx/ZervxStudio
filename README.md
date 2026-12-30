@@ -25,11 +25,11 @@ SmartScreen may show an unknown-publisher warning. Do not treat CI artifacts as 
 | 13 | Interface | Done |
 | 14 | Integration testing | Done |
 | 15 | Performance and fixes | Done |
-| 16 | Final review and documentation | Planned |
+| 16 | Final review and documentation | In progress |
 
 ## Development (PowerShell)
 
-Requires Python 3.11 or newer and FFmpeg (`winget install Gyan.FFmpeg`).
+Validated with Python 3.11–3.12 and FFmpeg (`winget install Gyan.FFmpeg`).
 
     python -m unittest discover -s tests -t . -v
 
@@ -66,7 +66,7 @@ the encrypted YouTube sign-in are stored separately under `%LOCALAPPDATA%\\Zervx
 the application does not remove that user data. Both CI artifacts are temporary test builds, not a
 signed production release.
 
-Subscription plans are currently a non-purchasable preview. See [billing and launch requirements](docs/BILLING_AND_COMPLIANCE.md) before enabling payments.
+See [known limitations](docs/KNOWN_LIMITATIONS.md) before evaluating the app. Subscription plans are currently a non-purchasable preview. See [billing and launch requirements](docs/BILLING_AND_COMPLIANCE.md) before enabling payments.
 
 ## Project page
 

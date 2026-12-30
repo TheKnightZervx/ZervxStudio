@@ -1,9 +1,9 @@
 # ZervxAiEditor
 
-Free, local AI video editing for Windows 10/11. Python 3.11+, package `zervx_ai_editor`.
+Free, local AI video editing for Windows 10/11. Python 3.11–3.12 (validated), package `zervx_ai_editor`.
 
 ## Rules
-- Do not build an EXE, installer or package until the owner says "BUILD THE APP".
+- The owner has authorized Windows CI test packaging (portable ZIP and unsigned per-user installer). Do not publish a production release, sign the installer, merge the PR or enable billing without separate approval.
 - No paid APIs. Never commit secrets, tokens or media.
 - Never modify or overwrite a user's source video.
 
