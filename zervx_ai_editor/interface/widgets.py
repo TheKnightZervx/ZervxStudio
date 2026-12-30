@@ -18,7 +18,7 @@ from zervx_ai_editor.thumbnail_engine.thumbnails import extract_frame
 
 
 class Preview(ctk.CTkFrame):
-    """Shows a still frame; frames are decoded away from the interface thread."""
+    """Displays still frames and decoded video playback without blocking Tk."""
 
     def __init__(self, master, app, size=(560, 315)):
         super().__init__(master, fg_color=theme.CARD)
@@ -32,6 +32,7 @@ class Preview(ctk.CTkFrame):
         self._play_stop = None
         self._play_thread = None
         self._play_queue = None
+        self._play_error = None
         self.label = ctk.CTkLabel(self, text="No picture yet", width=size[0], height=size[1],
                                   text_color=theme.MUTED)
         self.label.pack(padx=8, pady=8)
@@ -123,6 +124,7 @@ class Preview(ctk.CTkFrame):
         stop = threading.Event()
         frames = queue.Queue(maxsize=1)
         self._play_stop, self._play_queue = stop, frames
+        self._play_error = None
 
         def decode():
             capture = cv2.VideoCapture(str(video))
@@ -150,10 +152,9 @@ class Preview(ctk.CTkFrame):
                         pass
                     stop.wait(max(0.0, interval - (time.monotonic() - started)))
             except Exception as exc:
-                try:
-                    frames.put_nowait(exc)
-                except queue.Full:
-                    pass
+                # Keep the error separate from the bounded frame queue. A full
+                # queue must not hide the reason playback stopped.
+                self._play_error = exc
             finally:
                 capture.release()
                 # Replace a queued frame so completion is always observable.
@@ -180,13 +181,13 @@ class Preview(ctk.CTkFrame):
         except queue.Empty:
             frame = ...
         if frame is None:
+            error = self._play_error
+            if error is not None and not self._closed:
+                self.label.configure(image=None, text="Playback unavailable: " + str(error))
             self._play_queue = None
             self._play_stop = None
             self._play_thread = None
-            return
-        if isinstance(frame, Exception):
-            self.label.configure(image=None, text="Playback unavailable: " + str(frame))
-            self.stop_playback()
+            self._play_error = None
             return
         if frame is not ...:
             self.image = ctk.CTkImage(light_image=frame, dark_image=frame, size=frame.size)
@@ -212,6 +213,7 @@ class Preview(ctk.CTkFrame):
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=2.0)
         self._play_stop = self._play_queue = self._play_thread = None
+        self._play_error = None
 
     def close(self) -> None:
         """Stop accepting preview work and prevent callbacks touching destroyed widgets."""
