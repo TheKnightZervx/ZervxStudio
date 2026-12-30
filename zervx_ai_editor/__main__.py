@@ -23,7 +23,12 @@ def main(argv=None) -> int:
     if args.self_test:
         # Import the complete desktop interface without creating a window. This
         # verifies the frozen GUI package and bundled resources in CI.
-        from zervx_ai_editor.interface.app import App  # noqa: F401
+        from zervx_ai_editor.interface.app import App
+        app = App(splash_ms=0)
+        try:
+            app.update_idletasks()
+        finally:
+            app.close()
         return 0
     if args.command == "gui":
         try:
