@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- Unified Windows CI: Python 3.11/3.12 tests, speech tests, GUI screenshots, portable ZIP and unsigned per-user installer run in one workflow.
+- Added Inno Setup installer with automated install, desktop-startup and uninstall checks; user data is preserved.
+- Fixed scrollable-page navigation and added timeline zoom and horizontal scrolling.
+- Added YouTube channel video selection and local-original import; hardened upload queue recovery, metadata and resumable-session URL validation.
+- Added project schema-version checks and stricter validation for timeline times and numeric settings.
+
 ## 0.15.0
 - Fixed review findings: subtitle edits now saved and used by Shorts; no video switch during a job; Shorts no longer repeat footage and respect silence settings; OpenCV pinned below 5 for face tracking; audio tools work on WebM/ProRes; sign-in can be cancelled; CLI never overwrites; batch can download the speech model.
 - Checked a 2.6 GB file: analysis and export used under 300 MB of memory.

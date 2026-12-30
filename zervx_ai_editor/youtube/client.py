@@ -40,14 +40,21 @@ class Upload:
     category: str = "22"
 
     def body(self) -> dict:
-        if not self.title.strip() or len(self.title) > 100 or any(c in self.title for c in "<>"):
+        if (not isinstance(self.title, str) or not self.title.strip()
+                or len(self.title) > 100 or any(c in self.title for c in "<>")):
             raise YouTubeError("The title needs 1-100 characters, without < or >.")
-        if len(self.description.encode()) > 5000 or any(c in self.description for c in "<>"):
+        if (not isinstance(self.description, str) or len(self.description.encode()) > 5000
+                or any(c in self.description for c in "<>")):
             raise YouTubeError("The description is too long or contains < or >.")
+        if not isinstance(self.tags, list) or any(not isinstance(tag, str) for tag in self.tags):
+            raise YouTubeError("Tags must be a list of text values.")
         if self.privacy not in ("private", "unlisted", "public"):
             raise YouTubeError("Visibility must be private, unlisted or public.")
-        if self.made_for_kids is None:
+        if not isinstance(self.made_for_kids, bool):
             raise YouTubeError("Say whether this video is made for kids.")
+        if (self.publish_at is not None
+                and not isinstance(self.publish_at, datetime.datetime)):
+            raise YouTubeError("The scheduled publish time must be a date and time.")
         status = {"privacyStatus": self.privacy,
                   "selfDeclaredMadeForKids": bool(self.made_for_kids)}
         if self.publish_at:
@@ -94,6 +101,21 @@ def _reason(body: bytes) -> str:
         return (error.get("errors") or [{}])[0].get("reason") or error.get("message", "")
     except (ValueError, KeyError, TypeError, AttributeError):
         return "unknown error"
+
+
+def _validate_upload_session(url: str) -> str:
+    """Only send OAuth credentials to Google's expected resumable-upload endpoint."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except (TypeError, ValueError) as exc:
+        raise YouTubeError("Google returned an invalid upload session URL.") from exc
+    if (parsed.scheme != "https" or parsed.hostname != "www.googleapis.com"
+            or port not in (None, 443) or parsed.username is not None
+            or parsed.password is not None or parsed.path != "/upload/youtube/v3/videos"
+            or not urllib.parse.parse_qs(parsed.query).get("upload_id")):
+        raise YouTubeError("Google returned an unsafe upload session URL; no video data was sent.")
+    return url
 
 
 class YouTubeClient:
@@ -185,6 +207,31 @@ class YouTubeClient:
                 "subscribers": stats.get("subscriberCount", "hidden"),
                 "videos": stats.get("videoCount", "0")}
 
+    def my_videos(self, limit: int = 10) -> list[dict]:
+        """Return recent uploads from the connected channel; never downloads media."""
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
+            raise YouTubeError("Video list limit must be between 1 and 50.")
+        channels = self._get("channels", part="contentDetails", mine="true").get("items", [])
+        if not channels:
+            raise YouTubeError("This Google account has no YouTube channel.")
+        uploads_id = channels[0].get("contentDetails", {}).get(
+            "relatedPlaylists", {}).get("uploads")
+        if not uploads_id:
+            raise YouTubeError("YouTube did not return an uploads playlist for this channel.")
+        items = self._get("playlistItems", part="snippet,contentDetails",
+                          playlistId=uploads_id, maxResults=limit).get("items", [])
+        videos = []
+        for item in items:
+            snippet = item.get("snippet", {})
+            video_id = item.get("contentDetails", {}).get("videoId")
+            if video_id:
+                videos.append({
+                    "video_id": video_id,
+                    "title": snippet.get("title", "Untitled video"),
+                    "published_at": snippet.get("publishedAt", ""),
+                })
+        return videos
+
     def video_status(self, video_id: str) -> dict:
         items = self._get("videos", part="status,processingDetails", id=video_id).get("items")
         if not items:
@@ -211,6 +258,9 @@ class YouTubeClient:
         session = {k.lower(): v for k, v in headers.items()}.get("location")
         if status != 200 or not session:
             raise YouTubeError(f"Upload was not accepted: {_reason(reply)}")
+        # The session URL is server-provided. Validate it before forwarding the
+        # OAuth bearer token or any video bytes to that destination.
+        session = _validate_upload_session(session)
 
         offset, failures, query = 0, 0, False
         with path.open("rb") as handle:

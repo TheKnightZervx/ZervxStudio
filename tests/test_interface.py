@@ -61,7 +61,10 @@ class InterfaceTests(unittest.TestCase):
     def test_1_all_sections_open(self):
         self.assertEqual(len(self.app.pages), 12)
         for name in self.app.pages:
-            self.page(name)
+            page = self.page(name)
+            container = getattr(page, "_parent_frame", page)
+            stacked = container.master.winfo_children()
+            self.assertIs(stacked[-1], container, f"Expected {name} above the other pages")
         self.assertEqual(self.errors, [])
 
     def test_2_actions_need_a_video(self):
@@ -71,6 +74,18 @@ class InterfaceTests(unittest.TestCase):
     def test_3_editor(self):
         self.app.load_video(self.video)
         editor = self.page("AI Video Editor")
+        timeline = editor.timeline
+        timeline.zoom_by(2)
+        self.assertEqual(timeline.zoom, 2)
+        self.assertAlmostEqual(timeline.view_start, 1.5)
+        timeline.scroll_view(1)
+        self.assertAlmostEqual(timeline.view_start, 2.1)
+        timeline.scroll_view(100)
+        self.assertAlmostEqual(timeline.view_start, 3.0)
+        timeline.zoom_by(100)
+        self.assertEqual(timeline.zoom, 16)
+        timeline.fit_view()
+        self.assertEqual((timeline.zoom, timeline.view_start), (1.0, 0.0))
         self.app.safely(editor.analyse)
         self.wait()
         self.assertEqual(len(editor.timeline.scenes), 2)
@@ -115,7 +130,51 @@ class InterfaceTests(unittest.TestCase):
         projects = self.page("Project Manager")
         self.app.safely(projects.save)
         self.app.safely(projects.open)
+        self.app.store.save_project("unsupported", {
+            "schema_version": 99, "video": str(self.video),
+        })
+        projects.name.set("unsupported")
+        self.app.safely(projects.open)
+        self.assertIn("unsupported version", self.errors.pop().lower())
+        youtube = self.page("YouTube Studio")
+        youtube.show_videos([
+            {"video_id": "first_123", "title": "First upload", "published_at": "2026-12-30"},
+            {"video_id": "second_456", "title": "Second upload", "published_at": "2026-12-29"},
+        ])
+        self.assertEqual(youtube.video_id.get(), "first_123")
+        self.assertEqual(youtube.title_text.get(), "First upload")
+        youtube.video_choice.set("Second upload — second_456")
+        youtube.select_video()
+        self.assertEqual(youtube.video_id.get(), "second_456")
+        self.assertEqual(youtube.title_text.get(), "Second upload")
+        with mock.patch(
+                "zervx_ai_editor.interface.pages_manage.filedialog.askopenfilename",
+                return_value=str(self.video)):
+            youtube.import_selected_source()
+        self.assertTrue(self.app.video.path.samefile(self.video))
+        self.assertIn("\n", youtube.videos_info.cget("text"))
+        youtube.disconnect()
+        self.assertEqual(youtube.video_choice.get(), "Load channel videos first")
+        self.assertEqual(youtube.video_id.get(), "")
         settings = self.page("Settings")
+        # Switching accounts must require confirmation and clear stale channel UI
+        # only after the user approves the disconnect.
+        token_path = self.app.paths.root / "youtube_token.bin"
+        token_path.write_bytes(b"test encrypted token")
+        youtube.show_videos([
+            {"video_id": "old_account_video", "title": "Old account", "published_at": "2026-12-30"},
+        ])
+        with mock.patch("zervx_ai_editor.interface.pages_manage.messagebox.askyesno", return_value=False):
+            settings.change_youtube_account()
+        self.assertTrue(token_path.exists(), "Cancel must preserve the connected account")
+        self.assertEqual(youtube.video_id.get(), "old_account_video")
+        with mock.patch("zervx_ai_editor.interface.pages_manage.messagebox.askyesno", return_value=True):
+            settings.change_youtube_account()
+        self.assertFalse(token_path.exists(), "Confirmed account switch must delete saved credentials")
+        self.assertEqual(youtube.video_id.get(), "")
+        self.assertEqual(youtube.title_text.get(), "")
+        self.assertEqual(youtube.video_items, {})
+        self.assertIn("Disconnected", youtube.info.cget("text"))
         settings.values["quality"].set("23")
         self.app.safely(settings.save)
         self.assertEqual(self.app.settings.quality, 23)
@@ -132,6 +191,20 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(len(self.app.store.uploads()), 1)
         self.assertEqual(self.errors, [])
 
+
+    def test_7_preview_shutdown_waits_for_decoder_worker(self):
+        preview = self.app.pages["AI Video Editor"].preview
+        started = __import__("threading").Event()
+
+        def decode():
+            started.set()
+            time.sleep(0.15)
+
+        future = preview._pool.submit(decode)
+        self.assertTrue(started.wait(5), "preview worker did not start")
+        preview.close()
+        self.assertTrue(future.done(), "preview worker survived UI shutdown")
+        self.assertTrue(preview._closed)
 
     def test_6_edits_are_kept_and_video_is_locked_during_jobs(self):
         self.app.load_video(self.video)

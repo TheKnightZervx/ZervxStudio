@@ -1,14 +1,22 @@
 """YouTube, batch queue, projects, settings and about."""
 import datetime
+import math
+import tkinter as tk
+import webbrowser
 from dataclasses import fields
 from pathlib import Path
 from tkinter import filedialog, messagebox
+
+import customtkinter as ctk
 
 from zervx_ai_editor import APP_NAME, __version__
 from zervx_ai_editor.config.settings import ENCODERS, Settings, save_settings
 from zervx_ai_editor.core.errors import ZervxError
 from zervx_ai_editor.core.pipeline import KINDS, BatchProcessor
+from zervx_ai_editor.interface import theme
 from zervx_ai_editor.interface.base import Page
+from zervx_ai_editor.interface.timeline_model import TimelineModel
+from zervx_ai_editor.video_engine.probe import probe
 from zervx_ai_editor.youtube.client import Upload, YouTubeClient, read_client_file
 from zervx_ai_editor.youtube.tokens import TokenStore
 
@@ -25,9 +33,30 @@ class YouTubePage(Page):
         row = self.row(card)
         self.button(row, "Connect", self.connect)
         self.button(row, "Show channel", self.channel)
+        self.button(row, "List my videos", self.list_videos)
         self.button(row, "Disconnect", self.disconnect, danger=True)
         self.info = self.note(card, "Setup steps are in docs/YOUTUBE_SETUP.md. Sign-in happens "
                                     "on Google's page; no password is asked for here.")
+        self.videos_info = self.note(card, "Your recent channel videos will appear here.")
+        self.video_items = {}
+        row = self.row(card)
+        self.video_choice = tk.StringVar(value="Load channel videos first")
+        self.video_menu = ctk.CTkOptionMenu(
+            row, variable=self.video_choice, values=["Load channel videos first"], width=360,
+            fg_color=theme.BORDER, button_color=theme.GOLD,
+            button_hover_color=theme.GOLD_HOVER, text_color=theme.TEXT,
+            dropdown_fg_color=theme.CARD)
+        self.video_menu.pack(side="left", padx=4)
+        self.button(row, "Select video", self.select_video)
+        self.button(row, "Import local original", self.import_selected_source)
+        row = self.row(card)
+        self.video_id = self.entry(row, "YouTube video ID", "", 260)
+        self.button(row, "Open selected video", self.open_video)
+        self.note(card, "YouTube's Data API cannot download the source video. Select a channel "
+                        "video above, then import your own local original here to edit it. "
+                        "Export the finished edit and add that file to the publishing queue.")
+        self.note(card, "Failed or interrupted uploads need manual review. Check your channel before "
+                        "adding the video again so an uncertain upload is not accidentally duplicated.")
         card = self.card("Add to publishing queue")
         row = self.row(card)
         self.file = self.entry(row, "Video file", "", 360)
@@ -48,7 +77,7 @@ class YouTubePage(Page):
         row = self.row(card)
         self.button(row, "Publish next (asks first)", self.publish)
         self.button(row, "Check status", self.check_status)
-        self.button(row, "Remove next waiting", self.remove, danger=True)
+        self.button(row, "Remove next unfinished", self.remove, danger=True)
 
     def client(self):
         client_id, secret = read_client_file(self.client_file.get())
@@ -80,8 +109,58 @@ class YouTubePage(Page):
         self.info.configure(text=f"{data['title']}  •  subscribers: {data['subscribers']}  •  "
                                  f"videos: {data['videos']}")
 
+    def list_videos(self):
+        client = self.client()
+        self.app.run_job("Loading channel videos", lambda c: client.my_videos(),
+                         self.show_videos)
+
+    def show_videos(self, videos):
+        self.videos_info.configure(text="\n".join(
+            f"{item['title']}  •  {item['video_id']}  •  {item['published_at']}"
+            for item in videos) or "No public or accessible uploads were returned.")
+        self.video_items = {
+            f"{item['title']} — {item['video_id']}": item for item in videos
+        }
+        choices = list(self.video_items) or ["No videos available"]
+        self.video_menu.configure(values=choices)
+        self.video_choice.set(choices[0])
+        if videos:
+            self.select_video()
+
+    def select_video(self):
+        item = self.video_items.get(self.video_choice.get())
+        if not item:
+            raise ZervxError("Load your channel videos first, then choose a video.")
+        self.video_id.set(item["video_id"])
+        self.title_text.set(item["title"])
+
+    def import_selected_source(self):
+        self.select_video()
+        path = filedialog.askopenfilename(filetypes=[
+            ("Video", "*.mp4 *.mkv *.mov *.avi *.webm"), ("All files", "*.*")])
+        if not path:
+            return
+        video_id = self.video_id.get()
+        self.app.load_video(path)
+        self.app.show("AI Video Editor")
+        self.app.status(f"Local source loaded for YouTube video {video_id}; edit and export it.")
+
+    def open_video(self):
+        video_id = self.video_id.get().strip()
+        if not video_id or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for ch in video_id):
+            raise ZervxError("Enter a valid YouTube video ID.")
+        webbrowser.open("https://www.youtube.com/watch?v=" + video_id)
+
     def disconnect(self):
+        if self.app.busy:
+            raise ZervxError("Wait for the current job to finish or cancel it before disconnecting YouTube.")
         TokenStore(self.app.paths.root / "youtube_token.bin").delete()
+        self.video_items.clear()
+        self.video_menu.configure(values=["Load channel videos first"])
+        self.video_choice.set("Load channel videos first")
+        self.video_id.set("")
+        self.title_text.set("")
+        self.videos_info.configure(text="Your recent channel videos will appear here.")
         self.info.configure(text="Disconnected. The saved sign-in was deleted.")
 
     def data(self):
@@ -120,13 +199,18 @@ class YouTubePage(Page):
             for i in items[-10:]) or "The queue is empty.")
 
     def next_waiting(self):
-        item = next((i for i in self.app.store.uploads() if i["status"] != "uploaded"), None)
+        item = next((i for i in self.app.store.uploads() if i["status"] == "waiting"), None)
         if not item:
-            raise ZervxError("Nothing is waiting to be published.")
+            raise ZervxError("No new upload is waiting. Review failed or interrupted items first.")
         return item
 
     def remove(self):
-        self.app.store.remove_upload(self.next_waiting()["id"])
+        if self.app.busy:
+            raise ZervxError("Wait for the current job before changing the publishing queue.")
+        item = next((i for i in self.app.store.uploads() if i["status"] != "uploaded"), None)
+        if not item:
+            raise ZervxError("There is no unfinished queue item to remove.")
+        self.app.store.remove_upload(item["id"])
         self.on_show()
 
     def publish(self):
@@ -139,6 +223,8 @@ class YouTubePage(Page):
                                    f"Visibility: {data['privacy']}\nWhen: {when}"):
             return
         client = self.client()
+
+        self.app.store.set_upload(item["id"], "uploading")
 
         def work(control):
             try:
@@ -153,7 +239,11 @@ class YouTubePage(Page):
             self.on_show()
             self.app.status(f"Uploaded: {video_id}. Check its visibility on YouTube.")
 
-        self.app.run_job("Uploading", work, done)
+        try:
+            self.app.run_job("Uploading", work, done)
+        except Exception:
+            self.app.store.set_upload(item["id"], "waiting")
+            raise
 
     def check_status(self):
         done = [i for i in self.app.store.uploads() if i["video_id"]]
@@ -224,8 +314,8 @@ class ProjectsPage(Page):
         self.button(row, "Save current", self.save)
         self.button(row, "Open", self.open)
         self.button(row, "Remove from list", self.delete, danger=True)
-        self.note(card, "A project remembers the video and its subtitles. Removing it never "
-                        "deletes video files.")
+        self.note(card, "A project remembers the video, timeline edits and subtitles. Removing it "
+                        "never deletes video files.")
         self.list = self.note(card, "")
 
     def save(self):
@@ -237,7 +327,13 @@ class ProjectsPage(Page):
         if old and old["video"] != str(info.path) and not messagebox.askyesno(
                 APP_NAME, f"Replace the project '{name}'? It belongs to another video."):
             return
-        self.app.store.save_project(name, {"video": str(info.path), "subtitles": subtitles})
+        timeline = self.app.pages["AI Video Editor"].timeline
+        self.app.store.save_project(name, {
+            "schema_version": 2,
+            "video": str(info.path),
+            "subtitles": subtitles,
+            "timeline_segments": timeline.model.export_segments(),
+        })
         self.name.set(name)
         self.on_show()
 
@@ -251,11 +347,55 @@ class ProjectsPage(Page):
         from zervx_ai_editor.subtitle_engine.model import Segment
 
         project = self.get()
-        self.app.load_video(project["video"])
-        segments = [Segment(*item) for item in project.get("subtitles", [])]
+        if not isinstance(project, dict):
+            raise ZervxError("This project is damaged: its saved data is not an object.")
+        version = project.get("schema_version", 1)
+        if isinstance(version, bool) or not isinstance(version, int) or version not in (1, 2):
+            raise ZervxError("This project uses an unsupported version. Update ZervxAiEditor.")
+        raw_video = project.get("video")
+        if not isinstance(raw_video, str) or not raw_video.strip():
+            raise ZervxError("This project does not contain a valid video path.")
+        video_path = Path(raw_video)
+        if not video_path.is_file():
+            raise ZervxError(
+                f"Project media is missing: {video_path}. Locate the original video and reopen it."
+            )
+
+        # Validate every saved edit before changing the currently open project.
+        try:
+            info = probe(video_path, self.app.settings.ffmpeg_dir)
+            candidate_timeline = TimelineModel(info.duration)
+            if "timeline_segments" in project:
+                candidate_timeline.set_segments(project["timeline_segments"])
+            raw_subtitles = project.get("subtitles", [])
+            if not isinstance(raw_subtitles, list):
+                raise ValueError("Subtitle data must be a list.")
+            segments = []
+            for item in raw_subtitles:
+                if not isinstance(item, (list, tuple)) or len(item) != 3:
+                    raise ValueError("Each subtitle must contain start, end and text.")
+                start, end, text = item
+                if (isinstance(start, bool) or isinstance(end, bool)
+                        or not isinstance(text, str)):
+                    raise ValueError("Subtitle times must be numbers and text must be a string.")
+                start, end = float(start), float(end)
+                if (not math.isfinite(start) or not math.isfinite(end)
+                        or start < 0 or end <= start or end > info.duration):
+                    raise ValueError("Subtitle times must be finite and inside the video.")
+                segments.append(Segment(start, end, text))
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ZervxError(f"This project's saved data is invalid: {exc}") from exc
+
+        self.app.load_video(video_path)
+        timeline = self.app.pages["AI Video Editor"].timeline
+        timeline.model.set_segments(candidate_timeline.export_segments())
+        timeline.selected_clip_id = (
+            timeline.model.clips[0].id if timeline.model.clips else None
+        )
+        timeline.marker = 0.0
+        timeline.draw()
         page = self.app.pages["AI Subtitles"]
-        if segments:
-            page.load(segments)
+        page.load(segments)
         self.app.status("Project opened.")
 
     def delete(self):
@@ -285,6 +425,65 @@ class SettingsPage(Page):
                 self.option(row, label, ENCODERS, current) if item.name == "encoder"
                 else self.entry(row, label, current, 300 if item.type is str else 80))
         self.button(self.row(card), "Save settings", self.save)
+
+        account = self.card("Connected accounts")
+        self.note(account, "Switch the Google account used by YouTube Studio. This removes the "
+                           "saved YouTube sign-in; connect again with the other Google account.")
+        self.button(self.row(account), "Change YouTube account", self.change_youtube_account)
+
+        # Subscription catalogue is informational until a payment provider and
+        # server-side entitlement verification are configured. Never imply a
+        # purchase or activate paid features from this local screen.
+        plans = self.card("Plans & subscription")
+        self.note(plans, "Choose a plan when subscriptions launch. Prices and billing "
+                        "will be announced after payment support is verified. "
+                        "No payment is collected in this preview.")
+        self.plan_status = self.note(plans, "Current access: Free preview • No active subscription")
+        catalogue = (
+            ("FREE", "Free forever", (
+                "Core video editing and manual exports",
+                "Local projects and subtitle tools",
+                "No payment required",
+            )),
+            ("CREATOR", "Creator • Subscription", (
+                "Everything in Free",
+                "Advanced AI-assisted creation tools",
+                "Shorts and content workflow upgrades",
+                "Higher usage allowances when available",
+            )),
+            ("STUDIO", "Studio • Subscription", (
+                "Everything in Creator",
+                "Batch and multi-project productivity tools",
+                "Advanced creator workflow features",
+                "Priority feature access",
+            )),
+        )
+        for name, heading, features in catalogue:
+            plan = self.card(heading)
+            self.note(plan, "  •  ".join(features))
+            self.note(plan, "Price: Coming soon")
+            self.button(self.row(plan), "Selected" if name == "FREE" else "Coming soon",
+                        lambda n=name: self.select_plan(n))
+
+    def change_youtube_account(self):
+        if not messagebox.askyesno(
+                APP_NAME,
+                "Remove the saved YouTube sign-in and choose another Google account next time?"):
+            return
+        # Reuse the YouTube page's disconnect flow so the saved credential and
+        # all channel-specific UI state are cleared together. This prevents a
+        # previous account's videos from remaining selectable after a switch.
+        youtube = self.app.pages["YouTube Studio"]
+        youtube.disconnect()
+        self.app.show("YouTube Studio")
+        self.app.status("YouTube account disconnected. Select Connect and sign in with another account.")
+
+    def select_plan(self, name):
+        if name != "FREE":
+            self.app.status("Subscriptions are not active yet. No charge was made.")
+            return
+        self.plan_status.configure(text="Current access: Free preview • No active subscription")
+        self.app.status("Free preview selected.")
 
     def save(self):
         data = {}

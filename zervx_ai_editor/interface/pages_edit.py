@@ -58,11 +58,27 @@ class VideoEditor(Page):
         card = self.card("Timeline")
         self.timeline = Timeline(card, self.seek)
         self.timeline.pack(fill="x", padx=12, pady=6)
-        self.position = self.note(card, "Open a video, then click the timeline to preview.")
+        view = self.row(card)
+        self.button(view, "Zoom +", lambda: self.timeline.zoom_by(1.5))
+        self.button(view, "Zoom -", lambda: self.timeline.zoom_by(1 / 1.5))
+        self.button(view, "Fit timeline", self.timeline.fit_view)
+        self.button(view, "Scroll left", lambda: self.timeline.scroll_view(-1))
+        self.button(view, "Scroll right", lambda: self.timeline.scroll_view(1))
+        self.position = self.note(
+            card, "Preview shows still frames; Open in player launches your Windows video player. "
+                 "Shift + mouse wheel scrolls the timeline horizontally.")
         row = self.row(card)
         self.button(row, "Open video", self.app.choose_video)
         self.button(row, "Analyze", self.analyse)
-        self.button(row, "Play original", self.play)
+        self.button(row, "Open in player", self.play)
+        self.button(row, "Split clip", self.split_clip)
+        self.button(row, "Trim left", self.trim_left)
+        self.button(row, "Trim right", self.trim_right)
+        self.button(row, "Move left", lambda: self.move_clip(-1))
+        self.button(row, "Move right", lambda: self.move_clip(1))
+        self.button(row, "Delete clip", self.delete_clip)
+        self.button(row, "Undo", self.undo_edit)
+        self.button(row, "Redo", self.redo_edit)
         card = self.card("Trim and export")
         row = self.row(card)
         self.start = self.entry(row, "Start (s)", 0, 80)
@@ -81,12 +97,35 @@ class VideoEditor(Page):
         self.start.set("0")
         self.end.set(f"{info.duration:.2f}")
         self.timeline.set_data(info.duration)
+        self.timeline.set_media(info.path)
+        self.timeline.set_subtitles(self.app.transcript)
         self.preview.show_frame(info.path, 0)
 
     def seek(self, time):
         self.position.configure(text=f"Position: {time:.2f} s")
         self.preview.show_frame(self.app.video.path,
                                 min(time, max(0, self.app.video.duration - 0.1)))
+
+    def split_clip(self):
+        self.app.safely(self.timeline.split_at_marker)
+
+    def trim_left(self):
+        self.app.safely(self.timeline.trim_selected_left)
+
+    def trim_right(self):
+        self.app.safely(self.timeline.trim_selected_right)
+
+    def move_clip(self, direction):
+        self.app.safely(lambda: self.timeline.move_selected(direction))
+
+    def delete_clip(self):
+        self.app.safely(self.timeline.delete_selected)
+
+    def undo_edit(self):
+        self.app.safely(self.timeline.undo)
+
+    def redo_edit(self):
+        self.app.safely(self.timeline.redo)
 
     def play(self):
         self.app.open_path(self.app.need_video().path)
@@ -105,7 +144,7 @@ class VideoEditor(Page):
             return scenes, silences, moments
 
         def done(result):
-            self.timeline.set_data(info.duration, *result)
+            self.timeline.set_analysis_data(*result)
             self.position.configure(
                 text=f"{len(result[0])} scenes, {len(result[1])} silent parts, "
                      f"{len(result[2])} highlights.")
@@ -118,10 +157,13 @@ class VideoEditor(Page):
             start, end = float(self.start.get()), float(self.end.get())
         except ValueError as exc:
             raise ZervxError("Start and end must be numbers of seconds.") from exc
+        clips = self.timeline.model.export_segments()
+        if len(clips) == 1 and clips[0] == (0.0, info.duration):
+            clips = [(start, end)]
         output = unused(output_folder(info.path, settings) / f"{info.path.stem} trim.mp4")
         resolution = self.resolution.get()
         self.app.run_job("Exporting", lambda c: [export_segments(
-            info.path, [(start, end)], output, resolution=resolution,
+            info.path, clips, output, resolution=resolution,
             encoder=settings.encoder, quality=settings.quality,
             ffmpeg_dir=settings.ffmpeg_dir, control=c)], self.app.saved)
 
@@ -227,6 +269,7 @@ class Subtitles(Page):
     def load(self, segments):
         self.app.transcript = segments
         self.set_text(self.editor, to_srt(segments))
+        self.app.pages["AI Video Editor"].timeline.set_subtitles(segments)
 
     def transcribe(self):
         source = self.app.need_video().path

@@ -5,6 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 STATUSES = ("queued", "running", "done", "failed", "cancelled", "interrupted")
+UPLOAD_STATUSES = ("waiting", "uploading", "uploaded", "failed", "interrupted")
 
 
 class Store:
@@ -54,6 +55,9 @@ class Store:
         """Call once at startup: jobs left 'running' were cut off."""
         count = len(self.jobs("running"))
         self._execute("UPDATE jobs SET status='interrupted' WHERE status='running'")
+        # A process may close after YouTube accepted the upload but before its
+        # video ID was saved. Never silently retry that item on next launch.
+        self._execute("UPDATE uploads SET status='interrupted' WHERE status='uploading'")
         return count
 
     def job(self, job_id: int) -> dict | None:
@@ -61,12 +65,18 @@ class Store:
         return {**rows[0], "options": json.loads(rows[0]["options"])} if rows else None
 
     def save_project(self, name: str, data: dict) -> None:
-        if not name.strip():
-            raise ValueError("A project needs a name.")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("A project needs a non-empty name.")
+        if not isinstance(data, dict):
+            raise ValueError("Project data must be an object.")
+        try:
+            payload = json.dumps(data, ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Project data must contain valid JSON values.") from exc
         self._execute(
             "INSERT INTO projects(name, data) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET "
             "data=excluded.data, updated=CURRENT_TIMESTAMP",
-            (name.strip(), json.dumps(data, ensure_ascii=False)))
+            (name.strip(), payload))
 
     def projects(self) -> dict[str, dict]:
         rows = self._execute("SELECT name, data FROM projects ORDER BY updated DESC, name")[1]
@@ -85,6 +95,10 @@ class Store:
         return [{**row, "data": json.loads(row["data"])} for row in rows]
 
     def set_upload(self, upload_id: int, status: str, video_id: str = "") -> None:
+        if status not in UPLOAD_STATUSES:
+            raise ValueError(f"Unknown upload status: {status}")
+        if not isinstance(video_id, str):
+            raise ValueError("An upload video ID must be text.")
         self._execute("UPDATE uploads SET status=?, video_id=? WHERE id=?",
                       (status, video_id, upload_id))
 
