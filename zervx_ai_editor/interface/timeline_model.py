@@ -32,6 +32,19 @@ class TimelineModel:
         if self.duration:
             self.clips.append(Clip(0.0, self.duration, 0.0, uuid4().hex))
 
+    @property
+    def timeline_duration(self):
+        """Total edited duration, independent of the original source duration."""
+        return sum(clip.duration for clip in self.clips)
+
+    def source_time_at(self, timeline_time):
+        """Map an edited-timeline position to source time, or None outside clips."""
+        point = float(timeline_time)
+        for clip in self.clips:
+            if clip.timeline_start <= point < clip.timeline_end:
+                return clip.source_start + point - clip.timeline_start
+        return None
+
     def _clip(self, clip_id):
         for clip in self.clips:
             if clip.id == clip_id:
