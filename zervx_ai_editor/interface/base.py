@@ -1,4 +1,4 @@
-""""Shared building blocks for pages."""
+"""Shared building blocks for pages."""
 import tkinter as tk
 
 import customtkinter as ctk
@@ -76,7 +76,7 @@ class Page(ctk.CTkScrollableFrame):
         return variable
 
     def textbox(self, parent, height=160):
-        box = ctk.CTkTextbox(self, height=height, fg_color=theme.BACKGROUND, wrap="word")
+        box = ctk.CTkTextbox(parent, height=height, fg_color=theme.BACKGROUND, wrap="word")
         box.pack(fill="x", padx=12, pady=6)
         return box
 
