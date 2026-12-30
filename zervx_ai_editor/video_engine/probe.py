@@ -54,13 +54,18 @@ def probe(path, ffmpeg_dir: str = "") -> MediaInfo:
         raise MediaError(f"Could not read video metadata for {path.name}.") from exc
     if not isinstance(data, dict):
         raise MediaError(f"Invalid video metadata for {path.name}.")
-    streams = data.get("streams", [])
+    streams = data.get("streams")
+    if not isinstance(streams, list) or not all(isinstance(item, dict) for item in streams):
+        raise MediaError(f"Invalid stream metadata for {path.name}.")
     video = next((s for s in streams if s.get("codec_type") == "video"
-                  and not s.get("disposition", {}).get("attached_pic")), None)
+                  and not (s.get("disposition") or {}).get("attached_pic")), None)
     if video is None:
         raise MediaError(f"No video stream in {path.name}")
     try:
-        duration = float(data["format"]["duration"])
+        format_data = data["format"]
+        if not isinstance(format_data, dict):
+            raise ValueError("Missing format metadata")
+        duration = float(format_data["duration"])
         width, height = int(video.get("width", 0)), int(video.get("height", 0))
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise MediaError(f"Could not read valid video properties for {path.name}.") from exc
