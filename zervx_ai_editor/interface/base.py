@@ -45,8 +45,10 @@ class Page(ctk.CTkScrollableFrame):
 
     def button(self, parent, text, command, danger=False):
         button = ctk.CTkButton(parent, text=text, command=lambda: self.app.safely(command),
-                               fg_color=theme.DANGER if danger else theme.PURPLE,
-                               hover_color=theme.PURPLE_HOVER)
+                               fg_color=theme.DANGER if danger else theme.GOLD,
+                               hover_color=theme.GOLD_HOVER,
+                               text_color=theme.BACKGROUND if not danger else theme.TEXT,
+                               corner_radius=8, height=34)
         button.pack(side="left", padx=4)
         return button
 
