@@ -1,0 +1,46 @@
+"""Unit tests for the editable timeline model; no GUI required."""
+import unittest
+
+from zervx_ai_editor.interface.timeline_model import TimelineModel
+
+
+class TimelineModelTests(unittest.TestCase):
+    def setUp(self):
+        self.model = TimelineModel(12)
+        self.first = self.model.clips[0].id
+
+    def test_initial_clip_covers_source(self):
+        self.assertEqual(self.model.export_segments(), [(0.0, 12.0)])
+
+    def test_split_creates_adjacent_clips(self):
+        right = self.model.split(self.first, 5)
+        self.assertEqual(self.model.export_segments(), [(0.0, 5.0), (5.0, 12.0)])
+        self.assertEqual(right.timeline_start, 5.0)
+
+    def test_trim_left_preserves_clip_right_edge(self):
+        clip = self.model.trim(self.first, source_start=2)
+        self.assertEqual((clip.source_start, clip.source_end), (2.0, 12.0))
+        self.assertEqual(clip.timeline_start, 2.0)
+
+    def test_trim_rejects_invalid_range(self):
+        with self.assertRaises(ValueError):
+            self.model.trim(self.first, source_start=11.98)
+        with self.assertRaises(ValueError):
+            self.model.trim(self.first, source_end=13)
+
+    def test_move_changes_export_order(self):
+        right = self.model.split(self.first, 5)
+        self.model.move(right.id, 0)
+        self.assertEqual(self.model.export_segments(), [(5.0, 12.0), (0.0, 5.0)])
+
+    def test_delete_removes_clip(self):
+        self.model.delete(self.first)
+        self.assertEqual(self.model.export_segments(), [])
+
+    def test_unknown_clip_is_rejected(self):
+        with self.assertRaises(KeyError):
+            self.model.delete("missing")
+
+
+if __name__ == "__main__":
+    unittest.main()
