@@ -159,6 +159,29 @@ class TimelineModelTests(unittest.TestCase):
         self.assertFalse(self.model.undo())
         self.assertFalse(self.model.redo())
 
+
+    def test_constructor_rejects_non_finite_duration(self):
+        for duration in (float("nan"), float("inf"), float("-inf"), "bad"):
+            with self.subTest(duration=duration), self.assertRaises(ValueError):
+                TimelineModel(duration)
+
+    def test_mapping_rejects_non_finite_positions(self):
+        for value in (float("nan"), float("inf"), "bad"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.model.source_time_at(value)
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.model.source_time_positions(value)
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.model.source_range_to_timeline_ranges(0, value)
+
+    def test_split_and_move_reject_non_finite_positions(self):
+        for value in (float("nan"), float("inf"), "bad"):
+            with self.subTest(operation="split", value=value), self.assertRaises(ValueError):
+                self.model.split(self.first, value)
+            with self.subTest(operation="move", value=value), self.assertRaises(ValueError):
+                self.model.move(self.first, value)
+        self.assertEqual(self.model.export_segments(), [(0.0, 12.0)])
+
     def test_unknown_clip_is_rejected(self):
         with self.assertRaises(KeyError):
             self.model.delete("missing")
