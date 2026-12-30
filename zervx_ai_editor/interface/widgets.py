@@ -162,6 +162,36 @@ class Timeline(tk.Canvas):
         self.draw()
         return removed
 
+    def trim_selected_left(self):
+        clip = self.model._clip(self.selected_clip_id)
+        source_time = clip.source_start + self.marker - clip.timeline_start
+        self.model.trim(clip.id, source_start=source_time)
+        self.draw()
+        return clip
+
+    def trim_selected_right(self):
+        clip = self.model._clip(self.selected_clip_id)
+        source_time = clip.source_start + self.marker - clip.timeline_start
+        self.model.trim(clip.id, source_end=source_time)
+        self.draw()
+        return clip
+
+    def move_selected(self, direction):
+        if not self.selected_clip_id:
+            raise ValueError("Select a clip before moving.")
+        ordered = self.model.clips
+        index = next(i for i, clip in enumerate(ordered)
+                     if clip.id == self.selected_clip_id)
+        target = index + direction
+        if target < 0 or target >= len(ordered):
+            raise ValueError("The selected clip cannot move farther in that direction.")
+        position = ordered[target].timeline_start
+        if direction > 0:
+            position += 0.001
+        clip = self.model.move(self.selected_clip_id, position)
+        self.draw()
+        return clip
+
     def seek(self, fraction: float) -> None:
         if self.duration:
             self.marker = min(1.0, max(0.0, fraction)) * self.duration
