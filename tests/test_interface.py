@@ -295,6 +295,22 @@ class InterfaceTests(unittest.TestCase):
         self.assertIsNone(preview._play_queue)
         self.assertIn("could not open", preview.label.cget("text").lower())
 
+    def test_11_preview_reports_capture_constructor_errors(self):
+        preview = self.app.pages["AI Video Editor"].preview
+        with mock.patch(
+                "zervx_ai_editor.interface.widgets.cv2.VideoCapture",
+                side_effect=RuntimeError("decoder initialization failed")):
+            preview.play_file(self.video, 0.0)
+            deadline = time.time() + 3
+            while preview._play_session is not None and time.time() < deadline:
+                self.app.update()
+                time.sleep(0.02)
+            self.app.update()
+
+        self.assertIsNone(preview._play_queue)
+        self.assertIn("decoder initialization failed",
+                      preview.label.cget("text").lower())
+
     def test_10_preview_shutdown_waits_for_decoder_worker(self):
         preview = self.app.pages["AI Video Editor"].preview
         started = __import__("threading").Event()
