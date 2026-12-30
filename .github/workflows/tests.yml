@@ -63,7 +63,7 @@ jobs:
           python-version: "3.12"
       - name: Build portable application
         shell: pwsh
-        run: .\\tools\\build_windows.ps1
+        run: ./tools/build_windows.ps1
       - name: Create test archive
         shell: pwsh
         run: Compress-Archive -Path dist/ZervxAiEditor -DestinationPath dist/ZervxAiEditor-Windows-x64.zip
