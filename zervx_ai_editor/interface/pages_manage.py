@@ -289,6 +289,9 @@ class ProjectsPage(Page):
         project = self.get()
         if not isinstance(project, dict):
             raise ZervxError("This project is damaged: its saved data is not an object.")
+        version = project.get("schema_version", 1)
+        if isinstance(version, bool) or not isinstance(version, int) or version not in (1, 2):
+            raise ZervxError("This project uses an unsupported version. Update ZervxAiEditor.")
         raw_video = project.get("video")
         if not isinstance(raw_video, str) or not raw_video.strip():
             raise ZervxError("This project does not contain a valid video path.")
