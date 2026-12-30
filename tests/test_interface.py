@@ -71,6 +71,18 @@ class InterfaceTests(unittest.TestCase):
     def test_3_editor(self):
         self.app.load_video(self.video)
         editor = self.page("AI Video Editor")
+        timeline = editor.timeline
+        timeline.zoom_by(2)
+        self.assertEqual(timeline.zoom, 2)
+        self.assertAlmostEqual(timeline.view_start, 1.5)
+        timeline.scroll_view(1)
+        self.assertAlmostEqual(timeline.view_start, 2.1)
+        timeline.scroll_view(100)
+        self.assertAlmostEqual(timeline.view_start, 3.0)
+        timeline.zoom_by(100)
+        self.assertEqual(timeline.zoom, 16)
+        timeline.fit_view()
+        self.assertEqual((timeline.zoom, timeline.view_start), (1.0, 0.0))
         self.app.safely(editor.analyse)
         self.wait()
         self.assertEqual(len(editor.timeline.scenes), 2)
