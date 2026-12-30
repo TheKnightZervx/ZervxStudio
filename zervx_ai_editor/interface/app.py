@@ -40,12 +40,12 @@ class App(ctk.CTk):
         self._progress, self.video, self.transcript = 0.0, None, []
 
         self.title(APP_NAME)
-        self.geometry("1180x760")
-        self.minsize(960, 620)
+        self.geometry("1360x860")
+        self.minsize(1080, 700)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
-        sidebar = ctk.CTkFrame(self, width=220, fg_color=theme.SIDEBAR, corner_radius=0)
+        sidebar = ctk.CTkFrame(self, width=238, fg_color=theme.SIDEBAR, corner_radius=0,\n                              border_width=1, border_color=theme.BORDER)
         sidebar.grid(row=0, column=0, rowspan=2, sticky="ns")
         ctk.CTkLabel(sidebar, text=APP_NAME, font=(theme.FONT, 19, "bold"),
                      text_color=theme.BLUE).pack(padx=18, pady=(18, 14))
@@ -63,10 +63,10 @@ class App(ctk.CTk):
         self.progress.pack(side="left", fill="x", expand=True, padx=8)
         self.progress.set(0)
         self.cancel_button = ctk.CTkButton(bar, text="Cancel", width=80, state="disabled",
-                                           fg_color=theme.DANGER, command=self.cancel)
+                                           fg_color=theme.DANGER, hover_color="#A93636", command=self.cancel)
         self.cancel_button.pack(side="right", padx=8)
         self.pause_button = ctk.CTkButton(bar, text="Pause", width=80, state="disabled",
-                                          fg_color=theme.BORDER, command=self.pause)
+                                          fg_color=theme.BORDER, hover_color=theme.GOLD, command=self.pause)
         self.pause_button.pack(side="right")
 
         self.pages, self.nav = {}, {}
