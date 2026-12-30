@@ -64,11 +64,13 @@ class VideoEditor(Page):
         self.button(view, "Fit timeline", self.timeline.fit_view)
         self.button(view, "Scroll left", lambda: self.timeline.scroll_view(-1))
         self.button(view, "Scroll right", lambda: self.timeline.scroll_view(1))
-        self.position = self.note(card, "Click the timeline to preview. Shift + mouse wheel scrolls horizontally.")
+        self.position = self.note(
+            card, "Preview shows still frames; Open in player launches your Windows video player. "
+                 "Shift + mouse wheel scrolls the timeline horizontally.")
         row = self.row(card)
         self.button(row, "Open video", self.app.choose_video)
         self.button(row, "Analyze", self.analyse)
-        self.button(row, "Play original", self.play)
+        self.button(row, "Open in player", self.play)
         self.button(row, "Split clip", self.split_clip)
         self.button(row, "Trim left", self.trim_left)
         self.button(row, "Trim right", self.trim_right)
