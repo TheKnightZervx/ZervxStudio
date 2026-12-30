@@ -107,7 +107,7 @@ class Timeline(tk.Canvas):
         self.media_name = "No media loaded"
         self.model = TimelineModel()
         self.selected_clip_id = None
-        self.bind("<Button-1>", lambda e: self.seek((e.x - 92) / max(1, self._track_width())))
+        self.bind("<Button-1>", self._click)
         self.bind("<Configure>", lambda e: self.draw())
 
     def _track_width(self):
@@ -128,6 +128,18 @@ class Timeline(tk.Canvas):
         self.silences, self.highlights = list(silences), list(highlights)
         self.marker = min(self.marker, duration) if duration else 0.0
         self.draw()
+
+    def _click(self, event):
+        if not self.duration:
+            return
+        fraction = min(1.0, max(0.0, (event.x - 92) / max(1, self._track_width())))
+        time_value = fraction * self.duration
+        clip = next((item for item in self.model.clips
+                     if item.timeline_start <= time_value <= item.timeline_end), None)
+        if clip is not None:
+            self.selected_clip_id = clip.id
+            self.draw()
+        self.seek(fraction)
 
     def split_at_marker(self):
         if not self.model.clips:
