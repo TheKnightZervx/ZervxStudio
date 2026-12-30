@@ -81,6 +81,8 @@ class VideoEditor(Page):
         self.start.set("0")
         self.end.set(f"{info.duration:.2f}")
         self.timeline.set_data(info.duration)
+        self.timeline.set_media(info.path)
+        self.timeline.set_subtitles(self.app.transcript)
         self.preview.show_frame(info.path, 0)
 
     def seek(self, time):
@@ -227,6 +229,7 @@ class Subtitles(Page):
     def load(self, segments):
         self.app.transcript = segments
         self.set_text(self.editor, to_srt(segments))
+        self.app.pages["AI Video Editor"].timeline.set_subtitles(segments)
 
     def transcribe(self):
         source = self.app.need_video().path
