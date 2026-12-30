@@ -59,19 +59,33 @@ class Preview(ctk.CTkFrame):
 
 
 class Timeline(tk.Canvas):
-    """Scenes (lines), silence (red) and highlights (purple). Click to seek."""
+    """Multi-lane video, audio and subtitle timeline with click-to-seek."""
 
     def __init__(self, master, on_seek):
-        super().__init__(master, height=70, bg=theme.CARD, highlightthickness=0)
+        super().__init__(master, height=142, bg=theme.BACKGROUND, highlightthickness=0)
         self.on_seek = on_seek
         self.duration, self.scenes, self.silences, self.highlights = 0.0, [], [], []
         self.marker = 0.0
-        self.bind("<Button-1>", lambda e: self.seek(e.x / max(1, self.winfo_width())))
+        self.subtitle_segments = []
+        self.media_name = "No media loaded"
+        self.bind("<Button-1>", lambda e: self.seek((e.x - 92) / max(1, self._track_width())))
         self.bind("<Configure>", lambda e: self.draw())
+
+    def _track_width(self):
+        return max(2, self.winfo_width() - 104)
+
+    def set_media(self, name):
+        self.media_name = Path(name).name if name else "No media loaded"
+        self.draw()
+
+    def set_subtitles(self, segments):
+        self.subtitle_segments = list(segments or [])
+        self.draw()
 
     def set_data(self, duration, scenes=(), silences=(), highlights=()):
         self.duration, self.scenes = duration, list(scenes)
         self.silences, self.highlights = list(silences), list(highlights)
+        self.marker = min(self.marker, duration) if duration else 0.0
         self.draw()
 
     def seek(self, fraction: float) -> None:
@@ -82,15 +96,55 @@ class Timeline(tk.Canvas):
 
     def draw(self):
         self.delete("all")
+        width = self._track_width()
+        left, right = 92, 92 + width
+        self.create_text(12, 12, text="TRACK", anchor="w", fill=theme.MUTED,
+                         font=("Segoe UI", 9, "bold"))
         if not self.duration:
+            self.create_text(left, 70, text="Open a video to start editing",
+                             anchor="w", fill=theme.MUTED, font=("Segoe UI", 11))
             return
-        width = max(2, self.winfo_width())
-        x = lambda t: t / self.duration * width
-        self.create_rectangle(0, 22, width, 48, fill=theme.BORDER, width=0)
+
+        x = lambda value: left + max(0, min(self.duration, value)) / self.duration * width
+        for tick in range(6):
+            fraction = tick / 5
+            tx = left + fraction * width
+            self.create_line(tx, 25, tx, 133, fill=theme.BORDER)
+            self.create_text(tx, 15, text=f"{self.duration * fraction:.1f}s",
+                             fill=theme.MUTED, font=("Segoe UI", 8))
+
+        lanes = [(34, 62, "VIDEO", theme.GOLD), (68, 96, "AUDIO", theme.GOLD_BRIGHT),
+                 (102, 130, "SUBTITLES", theme.SUCCESS)]
+        for top, bottom, label, accent in lanes:
+            self.create_text(12, (top + bottom) / 2, text=label, anchor="w",
+                             fill=theme.TEXT, font=("Segoe UI", 8, "bold"))
+            self.create_rectangle(left, top, right, bottom, fill=theme.CARD,
+                                  outline=theme.BORDER)
+
+        # The loaded source occupies the video and audio lanes; analysis marks
+        # and subtitle blocks are layered over those tracks when available.
+        self.create_rectangle(left + 2, 36, right - 2, 60, fill=theme.BORDER,
+                              outline=theme.GOLD, width=1)
+        self.create_text(left + 9, 48, text=self.media_name, anchor="w",
+                         fill=theme.TEXT, font=("Segoe UI", 9))
+        self.create_rectangle(left + 2, 70, right - 2, 94, fill=theme.BORDER,
+                              outline=theme.GOLD_BRIGHT, width=1)
         for start, end in self.silences:
-            self.create_rectangle(x(start), 22, x(end), 48, fill=theme.DANGER, width=0)
+            self.create_rectangle(x(start), 70, max(x(start) + 2, x(end)), 94,
+                                  fill=theme.DANGER, outline="")
         for item in self.highlights:
-            self.create_rectangle(x(item.start), 52, x(item.end), 62, fill=theme.PURPLE, width=0)
+            self.create_rectangle(x(item.start), 36, max(x(item.start) + 3, x(item.end)),
+                                  60, outline=theme.GOLD_BRIGHT, width=2)
         for start, _ in self.scenes[1:]:
-            self.create_line(x(start), 16, x(start), 48, fill=theme.BLUE)
-        self.create_line(x(self.marker), 4, x(self.marker), 66, fill=theme.TEXT, width=2)
+            self.create_line(x(start), 34, x(start), 60, fill=theme.TEXT, width=1)
+        for segment in self.subtitle_segments:
+            self.create_rectangle(x(segment.start), 104,
+                                  max(x(segment.start) + 3, x(segment.end)), 128,
+                                  fill=theme.SUCCESS, outline="")
+        if not self.subtitle_segments:
+            self.create_text(left + 8, 116, text="Subtitle clips appear here after transcription",
+                             anchor="w", fill=theme.MUTED, font=("Segoe UI", 8))
+        marker_x = x(self.marker)
+        self.create_line(marker_x, 24, marker_x, 134, fill=theme.GOLD_BRIGHT, width=2)
+        self.create_polygon(marker_x - 5, 24, marker_x + 5, 24, marker_x, 31,
+                            fill=theme.GOLD_BRIGHT, outline="")
