@@ -33,8 +33,6 @@ class Settings:
             raise ConfigError(f"Encoder must be one of: {', '.join(ENCODERS)}.")
         if not 0 <= self.quality <= 51:
             raise ConfigError("Quality must be between 0 and 51.")
-        if not -90 <= self.silence_db < 0:
-            raise ConfigError("Silence level must be between -90 and 0 dB.")
         if not math.isfinite(self.silence_db) or not -90 <= self.silence_db < 0:
             raise ConfigError("Silence level must be finite and between -90 and 0 dB.")
         if not math.isfinite(self.min_silence_s) or self.min_silence_s <= 0:
