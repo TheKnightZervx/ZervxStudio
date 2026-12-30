@@ -4,6 +4,8 @@ import os
 import tempfile
 import time
 import unittest
+
+import numpy as np
 from pathlib import Path
 from unittest import mock
 
@@ -205,7 +207,43 @@ class InterfaceTests(unittest.TestCase):
         preview.stop_playback()
         self.assertFalse(worker.is_alive(), "playback decoder survived Stop")
 
-    def test_8_preview_shutdown_waits_for_decoder_worker(self):
+    def test_8_preview_finishes_when_frame_queue_is_full(self):
+        preview = self.app.pages["AI Video Editor"].preview
+
+        class FastCapture:
+            def __init__(self):
+                self.reads = 0
+
+            def isOpened(self):
+                return True
+
+            def get(self, _property):
+                return 240.0
+
+            def set(self, _property, _value):
+                return True
+
+            def read(self):
+                self.reads += 1
+                if self.reads == 1:
+                    return True, np.zeros((16, 16, 3), dtype=np.uint8)
+                return False, None
+
+            def release(self):
+                pass
+
+        with mock.patch("zervx_ai_editor.interface.widgets.cv2.VideoCapture",
+                        return_value=FastCapture()):
+            preview.play_file(self.video, 0.0)
+            deadline = time.time() + 3
+            while preview._play_queue is not None and time.time() < deadline:
+                self.app.update()
+                time.sleep(0.01)
+
+        self.assertIsNone(preview._play_queue, "finished playback kept polling the UI")
+        self.assertIsNone(preview._play_thread)
+
+    def test_9_preview_shutdown_waits_for_decoder_worker(self):
         preview = self.app.pages["AI Video Editor"].preview
         started = __import__("threading").Event()
 
