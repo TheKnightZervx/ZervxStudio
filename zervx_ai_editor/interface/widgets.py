@@ -117,8 +117,8 @@ class Preview(ctk.CTkFrame):
 
         poll()
 
-    def play_file(self, video, start_time: float = 0.0) -> None:
-        """Play decoded video frames in the preview without blocking Tk's UI thread."""
+    def play_file(self, video, start_time: float = 0.0, segments=None) -> None:
+        """Play decoded video frames in timeline order without blocking Tk."""
         if self._closed:
             return
         self.stop_playback()
@@ -136,25 +136,39 @@ class Preview(ctk.CTkFrame):
                 if not capture.isOpened():
                     raise RuntimeError("OpenCV could not open this video.")
                 fps = capture.get(cv2.CAP_PROP_FPS)
-                interval = 1.0 / fps if 1.0 <= fps <= 240.0 else 1.0 / 25.0
-                capture.set(cv2.CAP_PROP_POS_MSEC, max(0.0, float(start_time)) * 1000.0)
-                while not stop.is_set():
-                    started = time.monotonic()
-                    ok, frame = capture.read()
-                    if not ok:
+                fps = fps if 1.0 <= fps <= 240.0 else 25.0
+                interval = 1.0 / fps
+                ranges = segments if segments is not None else [
+                    (max(0.0, float(start_time)), float("inf"))
+                ]
+                for source_start, source_end in ranges:
+                    if stop.is_set():
                         break
-                    frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                    picture = Image.fromarray(frame)
-                    picture.thumbnail(self.size)
-                    try:
-                        frames.get_nowait()
-                    except queue.Empty:
-                        pass
-                    try:
-                        frames.put_nowait(picture)
-                    except queue.Full:
-                        pass
-                    stop.wait(max(0.0, interval - (time.monotonic() - started)))
+                    first_frame = max(0, int(round(float(source_start) * fps)))
+                    last_frame = (int(float("inf")) if source_end == float("inf")
+                                  else max(first_frame, int(float(source_end) * fps + 0.999999)))
+                    capture.set(cv2.CAP_PROP_POS_FRAMES, first_frame)
+                    for _ in range(last_frame - first_frame):
+                        if stop.is_set():
+                            break
+                        started = time.monotonic()
+                        ok, frame = capture.read()
+                        if not ok:
+                            break
+                        frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                        picture = Image.fromarray(frame)
+                        picture.thumbnail(self.size)
+                        try:
+                            frames.get_nowait()
+                        except queue.Empty:
+                            pass
+                        try:
+                            frames.put_nowait(picture)
+                        except queue.Full:
+                            pass
+                        stop.wait(max(0.0, interval - (time.monotonic() - started)))
+                    if source_end == float("inf"):
+                        break
             except Exception as exc:
                 # Keep the error on this session; an old decoder must never
                 # overwrite the state belonging to a newer playback request.
