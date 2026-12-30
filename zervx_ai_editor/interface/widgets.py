@@ -197,6 +197,7 @@ class Timeline(tk.Canvas):
     def set_data(self, duration, scenes=(), silences=(), highlights=()):
         self.duration, self.scenes = duration, list(scenes)
         self.model = TimelineModel(duration)
+        self.zoom, self.view_start = 1.0, 0.0
         self.selected_clip_id = self.model.clips[0].id if self.model.clips else None
         self.silences, self.highlights = list(silences), list(highlights)
         self.marker = min(self.marker, duration) if duration else 0.0
@@ -214,7 +215,8 @@ class Timeline(tk.Canvas):
         if edited_duration <= 0:
             return
         fraction = min(1.0, max(0.0, (event.x - 92) / max(1, self._track_width())))
-        time_value = min(edited_duration, fraction * edited_duration)
+        self._clamp_view()
+        time_value = min(edited_duration, self.view_start + fraction * self._view_duration())
         clip = next((item for item in self.model.clips
                      if item.timeline_start <= time_value < item.timeline_end), None)
         if clip is None:
@@ -312,7 +314,8 @@ class Timeline(tk.Canvas):
     def seek(self, fraction: float) -> None:
         edited_duration = self.model.timeline_duration
         if edited_duration:
-            self.marker = min(1.0, max(0.0, fraction)) * edited_duration
+            self._clamp_view()
+            self.marker = self.view_start + min(1.0, max(0.0, fraction)) * self._view_duration()
             source_time = self.model.source_time_at(self.marker)
             self.draw()
             if source_time is not None:
@@ -332,12 +335,14 @@ class Timeline(tk.Canvas):
         edited_duration = self.model.timeline_duration
         if edited_duration <= 0:
             return
-        x = lambda value: left + max(0, min(edited_duration, value)) / edited_duration * width
+        self._clamp_view()
+        visible = self._view_duration()
+        x = lambda value: left + (value - self.view_start) / visible * width
         for tick in range(6):
             fraction = tick / 5
             tx = left + fraction * width
             self.create_line(tx, 25, tx, 133, fill=theme.BORDER)
-            self.create_text(tx, 15, text=f"{edited_duration * fraction:.1f}s",
+            self.create_text(tx, 15, text=f"{self.view_start + visible * fraction:.1f}s",
                              fill=theme.MUTED, font=("Segoe UI", 8))
 
         lanes = [(34, 62, "VIDEO", theme.GOLD), (68, 96, "AUDIO", theme.GOLD_BRIGHT),
@@ -387,7 +392,8 @@ class Timeline(tk.Canvas):
         if not self.subtitle_segments:
             self.create_text(left + 8, 116, text="Subtitle clips appear here after transcription",
                              anchor="w", fill=theme.MUTED, font=("Segoe UI", 8))
-        marker_x = x(self.marker)
-        self.create_line(marker_x, 24, marker_x, 134, fill=theme.GOLD_BRIGHT, width=2)
-        self.create_polygon(marker_x - 5, 24, marker_x + 5, 24, marker_x, 31,
-                            fill=theme.GOLD_BRIGHT, outline="")
+        if self.view_start <= self.marker <= self.view_start + visible:
+            marker_x = x(self.marker)
+            self.create_line(marker_x, 24, marker_x, 134, fill=theme.GOLD_BRIGHT, width=2)
+            self.create_polygon(marker_x - 5, 24, marker_x + 5, 24, marker_x, 31,
+                                fill=theme.GOLD_BRIGHT, outline="")
