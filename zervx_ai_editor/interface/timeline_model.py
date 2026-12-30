@@ -234,6 +234,30 @@ class TimelineModel:
         self.clips = clips
         self._reflow()
 
+    def playback_segments_from(self, timeline_time=0.0):
+        """Return source ranges in playback order, clipped to the playhead.
+
+        Each pair is (source_start, source_end). Timeline gaps are not
+        represented because this editor currently ripples clips together.
+        """
+        if isinstance(timeline_time, bool):
+            raise ValueError("Timeline position must be a number.")
+        try:
+            point = float(timeline_time)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Timeline position must be a number.") from exc
+        if not math.isfinite(point) or point < 0:
+            raise ValueError("Timeline position must be finite and non-negative.")
+        result = []
+        for clip in self.clips:
+            if clip.timeline_end <= point:
+                continue
+            offset = max(0.0, point - clip.timeline_start)
+            source_start = clip.source_start + offset
+            if source_start < clip.source_end:
+                result.append((source_start, clip.source_end))
+        return result
+
     def export_segments(self):
         """Return source ranges in timeline order for the current edit."""
         return [(clip.source_start, clip.source_end) for clip in self.clips]
