@@ -31,9 +31,11 @@ foreach ($path in @($installDir, $dataDir)) {
 }
 
 $env:ZERVX_HOME = $dataDir
-& $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$installDir"
-if ($LASTEXITCODE -ne 0) {
-    throw "Silent installer test failed with exit code $LASTEXITCODE"
+Write-Host "Installing test build to: $installDir"
+$installArguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=`"$installDir`""
+$installProcess = Start-Process -FilePath (Resolve-Path $installer).Path -ArgumentList $installArguments -Wait -PassThru
+if ($installProcess.ExitCode -ne 0) {
+    throw "Silent installer test failed with exit code $($installProcess.ExitCode)"
 }
 
 $installedExe = Join-Path $installDir "ZervxAiEditor.exe"
@@ -49,9 +51,9 @@ $uninstaller = Join-Path $installDir "unins000.exe"
 if (!(Test-Path $uninstaller)) {
     throw "Installer did not create its uninstaller"
 }
-& $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-if ($LASTEXITCODE -ne 0) {
-    throw "Silent uninstall test failed with exit code $LASTEXITCODE"
+$uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+if ($uninstallProcess.ExitCode -ne 0) {
+    throw "Silent uninstall test failed with exit code $($uninstallProcess.ExitCode)"
 }
 if (Test-Path $installedExe) {
     throw "Uninstaller did not remove the application executable"
