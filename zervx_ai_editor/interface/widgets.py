@@ -145,16 +145,18 @@ class Preview(ctk.CTkFrame):
                     if stop.is_set():
                         break
                     first_frame = max(0, int(round(float(source_start) * fps)))
-                    last_frame = (int(float("inf")) if source_end == float("inf")
+                    last_frame = (None if source_end == float("inf")
                                   else max(first_frame, int(float(source_end) * fps + 0.999999)))
                     capture.set(cv2.CAP_PROP_POS_FRAMES, first_frame)
-                    for _ in range(last_frame - first_frame):
+                    frame_index = first_frame
+                    while last_frame is None or frame_index < last_frame:
                         if stop.is_set():
                             break
                         started = time.monotonic()
                         ok, frame = capture.read()
                         if not ok:
                             break
+                        frame_index += 1
                         frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                         picture = Image.fromarray(frame)
                         picture.thumbnail(self.size)
