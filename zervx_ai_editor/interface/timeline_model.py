@@ -29,8 +29,46 @@ class TimelineModel:
     def __init__(self, duration=0.0):
         self.duration = max(0.0, float(duration))
         self.clips = []
+        self._undo_stack = []
+        self._redo_stack = []
         if self.duration:
             self.clips.append(Clip(0.0, self.duration, 0.0, uuid4().hex))
+
+    def _snapshot(self):
+        return [(clip.source_start, clip.source_end, clip.id) for clip in self.clips]
+
+    def _record_edit(self):
+        self._undo_stack.append(self._snapshot())
+        self._redo_stack.clear()
+
+    def _restore(self, snapshot):
+        self.clips = [
+            Clip(start, end, 0.0, clip_id)
+            for start, end, clip_id in snapshot
+        ]
+        self._reflow()
+
+    @property
+    def can_undo(self):
+        return bool(self._undo_stack)
+
+    @property
+    def can_redo(self):
+        return bool(self._redo_stack)
+
+    def undo(self):
+        if not self._undo_stack:
+            return False
+        self._redo_stack.append(self._snapshot())
+        self._restore(self._undo_stack.pop())
+        return True
+
+    def redo(self):
+        if not self._redo_stack:
+            return False
+        self._undo_stack.append(self._snapshot())
+        self._restore(self._redo_stack.pop())
+        return True
 
     @property
     def timeline_duration(self):
@@ -96,6 +134,9 @@ class TimelineModel:
         start = old_start if source_start is None else source_start
         end = old_end if source_end is None else source_end
         start, end = self._validate_source_range(start, end)
+        if (start, end) == (old_start, old_end):
+            return clip
+        self._record_edit()
         old_timeline_end = clip.timeline_end
         clip.source_start, clip.source_end = start, end
         delta = clip.timeline_end - old_timeline_end
@@ -110,6 +151,7 @@ class TimelineModel:
         point = float(source_time)
         if point - clip.source_start < 0.05 or clip.source_end - point < 0.05:
             raise ValueError("Split point must leave at least 0.05 seconds on each side.")
+        self._record_edit()
         right = Clip(point, clip.source_end,
                      clip.timeline_start + point - clip.source_start, uuid4().hex)
         clip.source_end = point
@@ -128,12 +170,16 @@ class TimelineModel:
         ordered.remove(clip)
         index = sum(item.timeline_start < position for item in ordered)
         ordered.insert(index, clip)
+        if ordered == self.clips:
+            return clip
+        self._record_edit()
         self.clips = ordered
         self._reflow()
         return clip
 
     def delete(self, clip_id):
         clip = self._clip(clip_id)
+        self._record_edit()
         self.clips.remove(clip)
         self._reflow()
         return clip
@@ -146,6 +192,7 @@ class TimelineModel:
                 raise ValueError("Each timeline segment must contain a source start and end.")
             start, end = self._validate_source_range(*segment)
             clips.append(Clip(start, end, 0.0, uuid4().hex))
+        self._record_edit()
         self.clips = clips
         self._reflow()
 
