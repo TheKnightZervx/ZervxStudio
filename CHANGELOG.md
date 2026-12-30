@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.14.1
+- Added the MotionSites web-builder plugin to the Claude Code project settings and used it to make a project page (site/index.html). Added CLAUDE.md.
+
 ## 0.14.0
 - Integration tests: full workflow, all five input formats, no audio, multiple tracks, odd sizes, rotated and damaged files.
 

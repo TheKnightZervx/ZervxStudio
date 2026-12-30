@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZervxAiEditor — local AI video editing for Windows</title>
+<meta name="description" content="Free, local AI video editing and Shorts creation for Windows 10 and 11. In development; runs from source.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6h12L6 18h12' fill='none' stroke='%2322D3EE' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+html,body{background:#07070b;color:#f4f4ff;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--muted:#9393ad;--line:rgba(255,255,255,.14);--purple:#7c3aed;--blue:#22d3ee}
+body{font:16px/1.6 "Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::selection{background:var(--purple)}
+a{color:inherit;text-decoration:none}
+a:focus-visible{outline:2px solid var(--blue);outline-offset:4px;border-radius:4px}
+.screen{min-height:100svh;display:flex;flex-direction:column}
+header,main,footer{width:100%;max-width:1180px;margin:0 auto;padding-left:clamp(20px,5vw,56px);padding-right:clamp(20px,5vw,56px)}
+header{display:flex;justify-content:space-between;align-items:center;padding-top:22px}
+.logo{font-weight:600;letter-spacing:-.02em;display:flex;gap:8px;align-items:center}
+nav{display:flex;gap:28px;font-size:14px;color:var(--muted)}
+nav a{padding:12px 0}nav a:hover{color:#fff}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;text-align:center;padding-top:40px}
+h1{font-size:clamp(48px,7.4vw,92px);font-weight:600;line-height:.98;letter-spacing:-.045em}
+h1 span{display:block}h1 em{font-style:normal;color:var(--blue)}
+.lede{max-width:34rem;margin:22px auto 0;color:var(--muted);font-size:17px}
+.actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+.pill{display:inline-flex;align-items:center;min-height:46px;padding:0 24px;border-radius:99px;font-size:14px;font-weight:600;transition:transform .2s,background .2s}
+.pill:active{transform:scale(.97)}
+.solid{background:#f4f4ff;color:#07070b}.solid:hover{background:#fff}
+.ghost{border:1px solid var(--line)}.ghost:hover{background:rgba(255,255,255,.06)}
+canvas{display:block;width:100%;height:clamp(120px,22vh,200px);margin-top:36px}
+.caption{margin-top:14px;font-size:12px;color:var(--muted);letter-spacing:.18em;text-transform:uppercase}
+footer{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding-top:28px;padding-bottom:30px}
+footer div{border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:13px}
+footer strong{display:block;color:#f4f4ff;font-size:22px;font-weight:600;letter-spacing:-.02em}
+section{max-width:1180px;margin:0 auto;padding:88px clamp(20px,5vw,56px)}
+h2{font-size:clamp(28px,4vw,48px);letter-spacing:-.03em;line-height:1.05;font-weight:600}
+dl{margin-top:36px}
+dl div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:24px;border-top:1px solid var(--line);padding:22px 0}
+dt{font-weight:600}dd{color:var(--muted)}
+pre{margin-top:28px;border:1px solid var(--line);border-radius:20px;padding:24px;overflow-x:auto;font:14px/1.9 Consolas,monospace;background:#0c0c14}
+.note{margin-top:18px;color:var(--muted);max-width:42rem}
+.in{animation:in .8s cubic-bezier(.16,1,.3,1) both}
+@keyframes in{from{opacity:0;transform:translateY(24px)}}
+@media (max-width:640px){
+ nav a.hide{display:none}
+ footer{grid-template-columns:1fr;gap:12px}
+ dl div{grid-template-columns:1fr;gap:6px}
+}
+@media (prefers-reduced-motion:reduce){.in{animation:none}}
+</style>
+</head>
+<body>
+<div class="screen">
+<header class="in">
+  <a class="logo" href="#top"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12L6 18h12" fill="none" stroke="#22d3ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>ZervxAiEditor</a>
+  <nav aria-label="Main"><a class="hide" href="#features">Features</a><a class="hide" href="#run">Run it</a><a href="https://github.com/TheKnightZervx/ZervxStudio">GitHub</a></nav>
+</header>
+<main id="top">
+  <h1 class="in" style="animation-delay:.1s"><span>Long video in.</span><span><em>Shorts</em> out.</span></h1>
+  <p class="lede in" style="animation-delay:.2s">A free video editor that runs on your own Windows PC. It cuts pauses, suggests highlights, reframes to 9:16 and adds captions.</p>
+  <div class="actions in" style="animation-delay:.3s">
+    <a class="pill solid" href="#run">Run from source</a>
+    <a class="pill ghost" href="#features">See what it does</a>
+  </div>
+  <canvas id="wave" role="img" aria-label="Illustration: an audio waveform with its loudest sections marked as highlights"></canvas>
+  <p class="caption">Illustration: loud, busy moments become candidate clips</p>
+</main>
+<footer class="in" style="animation-delay:.4s">
+  <div><strong>15–60 s</strong>Shorts at 1080×1920</div>
+  <div><strong>English + Arabic</strong>Speech-to-subtitles with Faster-Whisper</div>
+  <div><strong>On your PC</strong>No paid AI service</div>
+</footer>
+</div>
+
+<section id="features">
+  <h2>What it does today</h2>
+  <dl>
+    <div><dt>Automatic edit</dt><dd>Removes silent pauses, adds dip transitions and gentle zooms. Your original file is left as it is.</dd></div>
+    <div><dt>Highlights and Shorts</dt><dd>Ranks moments by loudness, movement, scene changes and key phrases. These are signals, not understanding, so review each clip.</dd></div>
+    <div><dt>Subtitles</dt><dd>Creates SRT and ASS files, with styles you can change, and burns them into the video.</dd></div>
+    <div><dt>Audio and thumbnails</dt><dd>Noise reduction, volume levelling, music mixing, and 1280×720 thumbnails from good frames.</dd></div>
+    <div><dt>YouTube</dt><dd>Uploads through the official API after you approve. It needs your own Google Cloud client file.</dd></div>
+  </dl>
+</section>
+
+<section id="run">
+  <h2>Run it from source</h2>
+  <p class="note">The project is in development and there is no installer yet. You need Windows 10 or 11, Python 3.11 or newer and FFmpeg.</p>
+  <pre>winget install Gyan.FFmpeg
+git clone https://github.com/TheKnightZervx/ZervxStudio.git
+cd ZervxStudio
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m zervx_ai_editor</pre>
+</section>
+
+<script>
+(() => {
+  const c = document.getElementById('wave'), x = c.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const peaks = [[.2, .045], [.53, .06], [.82, .04]];
+  const level = p => .14 + .1 * Math.abs(Math.sin(p * 91) * Math.sin(p * 37))
+    + peaks.reduce((s, [m, w]) => s + .68 * Math.exp(-(((p - m) / w) ** 2)), 0);
+  function draw(ms) {
+    const d = Math.min(devicePixelRatio || 1, 2), W = c.clientWidth, H = c.clientHeight;
+    if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
+    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
+    x.strokeStyle = '#7c3aed'; x.lineWidth = 1.5;
+    peaks.forEach(([m, w]) => x.strokeRect((m - w) * W, 1, 2 * w * W, H - 2));
+    const head = still ? .53 : (ms / 9000) % 1, n = Math.floor(W / 7);
+    for (let i = 0; i < n; i++) {
+      const p = i / n, h = level(p) * H * .86 * (still ? 1 : 1 + .06 * Math.sin(ms / 300 + i));
+      x.fillStyle = peaks.some(([m, w]) => Math.abs(p - m) < w) ? '#22d3ee' : p < head ? '#8b8ba8' : '#3a3a55';
+      x.fillRect(i * 7 + 1, (H - h) / 2, 3, h);
+    }
+    x.fillStyle = '#f4f4ff'; x.fillRect(head * W, 0, 2, H);
+    if (!still) requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+  addEventListener('resize', () => still && requestAnimationFrame(draw));
+})();
+</script>
+</body>
+</html>

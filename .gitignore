@@ -28,3 +28,7 @@ venv/
 # Build output (no builds until requested)
 build/
 dist/
+
+# Shared Claude Code project settings (no secrets): keep in the repository
+!.claude/settings.json
+.claude/settings.local.json

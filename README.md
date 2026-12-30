@@ -50,3 +50,8 @@ separate track, results may cut speech, so check the output.
     python -m zervx_ai_editor
 
 YouTube setup: see [docs/YOUTUBE_SETUP.md](docs/YOUTUBE_SETUP.md).
+
+## Project page
+
+`site/index.html` is a self-contained page about the editor. Open it in a browser.
+It is not published anywhere yet.
