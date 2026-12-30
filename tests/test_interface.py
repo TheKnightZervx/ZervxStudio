@@ -147,6 +147,11 @@ class InterfaceTests(unittest.TestCase):
         youtube.select_video()
         self.assertEqual(youtube.video_id.get(), "second_456")
         self.assertEqual(youtube.title_text.get(), "Second upload")
+        with mock.patch(
+                "zervx_ai_editor.interface.pages_manage.filedialog.askopenfilename",
+                return_value=str(self.video)):
+            youtube.import_selected_source()
+        self.assertEqual(self.app.video.path, self.video)
         settings = self.page("Settings")
         settings.values["quality"].set("23")
         self.app.safely(settings.save)
