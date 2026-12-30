@@ -29,7 +29,7 @@ class Page(ctk.CTkScrollableFrame):
         frame.pack(fill="x", padx=8, pady=6)
         if title:
             ctk.CTkLabel(frame, text=title, font=(theme.FONT, 14, "bold"),
-                         text_color=theme.BLUE).pack(anchor="w", padx=12, pady=(8, 2))
+                         text_color=theme.GOLD_BRIGHT).pack(anchor="w", padx=12, pady=(10, 4))
         return frame
 
     def row(self, parent):
@@ -61,14 +61,14 @@ class Page(ctk.CTkScrollableFrame):
         variable = tk.StringVar(value=str(default) if default is not None else values[0])
         ctk.CTkLabel(parent, text=label, text_color=theme.TEXT).pack(side="left", padx=(6, 2))
         ctk.CTkOptionMenu(parent, values=values, variable=variable, width=130,
-                          fg_color=theme.BORDER, button_color=theme.PURPLE).pack(side="left",
+                          fg_color=theme.BORDER, button_color=theme.GOLD, button_hover_color=theme.GOLD_HOVER,\n                          text_color=theme.TEXT, dropdown_fg_color=theme.CARD).pack(side="left",
                                                                                  padx=2)
         return variable
 
     def check(self, parent, label, default=False):
         variable = tk.BooleanVar(value=default)
         ctk.CTkCheckBox(parent, text=label, variable=variable,
-                        fg_color=theme.PURPLE).pack(side="left", padx=8)
+                        fg_color=theme.GOLD, hover_color=theme.GOLD_HOVER,\n                        text_color=theme.BACKGROUND).pack(side="left", padx=8)
         return variable
 
     def textbox(self, parent, height=160):
