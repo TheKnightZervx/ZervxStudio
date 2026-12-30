@@ -45,6 +45,12 @@ class Preview(ctk.CTkFrame):
         folder = self.app.ffmpeg_dir
         self._request_id += 1
         request_id = self._request_id
+        if self._poll_after_id is not None:
+            try:
+                self.after_cancel(self._poll_after_id)
+            except tk.TclError:
+                pass
+            self._poll_after_id = None
         if self._pending_control is not None:
             self._pending_control.cancel()
         if self._pending is not None:
