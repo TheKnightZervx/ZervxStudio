@@ -40,6 +40,13 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(load_settings(path), Settings())
         self.assertTrue((self.root / "settings.json.broken").exists())
 
+    def test_settings_reject_non_finite_float_values(self):
+        for name, value in (("silence_db", float("nan")),
+                            ("min_silence_s", float("inf")),
+                            ("scene_threshold", float("-inf"))):
+            with self.subTest(setting=name), self.assertRaises(ConfigError):
+                Settings(**{name: value}).validate()
+
     def test_invalid_settings_rejected(self):
         with self.assertRaises(ConfigError):
             save_settings(Settings(encoder="magic"), self.root / "s.json")
