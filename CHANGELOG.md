@@ -3,6 +3,7 @@
 ## Unreleased
 
 ## 0.16.0
+- Removed leftover purple and blue accents from generated thumbnails and the project web page.
 - Editor preview now plays sound (first audio track) in step with the picture, following clip order, trims and the playhead; added Pause / resume. Falls back to silent playback without an audio device. No new dependency.
 - Unified Windows CI: Python 3.11/3.12 tests, speech tests, GUI screenshots, portable ZIP and unsigned per-user installer run in one workflow.
 - Added Inno Setup installer with automated install, desktop-startup and uninstall checks; user data is preserved.

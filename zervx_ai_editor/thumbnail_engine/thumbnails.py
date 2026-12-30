@@ -27,7 +27,7 @@ class ThumbnailSpec:
     font: str = "Arial"
     text_size: int = 110
     text_color: str = "#FFFFFF"
-    outline_color: str = "#3B0764"
+    outline_color: str = "#3D2E00"
     contrast: float = 1.15
     saturation: float = 1.25
     brightness: float = 1.0
@@ -96,7 +96,7 @@ def render(frame, output, spec: ThumbnailSpec | None = None, *, ffmpeg_dir="") -
                              (ImageEnhance.Brightness, spec.brightness)):
         image = enhancer(image).enhance(amount)
     image = _vignette(image, spec.vignette)
-    ImageDraw.Draw(image).rectangle([0, 0, SIZE[0] - 1, SIZE[1] - 1], outline="#7C3AED", width=8)
+    ImageDraw.Draw(image).rectangle([0, 0, SIZE[0] - 1, SIZE[1] - 1], outline="#D6A63A", width=8)
     with tempfile.TemporaryDirectory(prefix=".zervx-", dir=output.parent) as work:
         work = Path(work)
         if spec.text.strip():
