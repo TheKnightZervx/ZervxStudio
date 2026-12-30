@@ -63,6 +63,8 @@ class VideoEditor(Page):
         self.button(row, "Open video", self.app.choose_video)
         self.button(row, "Analyze", self.analyse)
         self.button(row, "Play original", self.play)
+        self.button(row, "Split clip", self.split_clip)
+        self.button(row, "Delete clip", self.delete_clip)
         card = self.card("Trim and export")
         row = self.row(card)
         self.start = self.entry(row, "Start (s)", 0, 80)
@@ -89,6 +91,12 @@ class VideoEditor(Page):
         self.position.configure(text=f"Position: {time:.2f} s")
         self.preview.show_frame(self.app.video.path,
                                 min(time, max(0, self.app.video.duration - 0.1)))
+
+    def split_clip(self):
+        self.app.safely(self.timeline.split_at_marker)
+
+    def delete_clip(self):
+        self.app.safely(self.timeline.delete_selected)
 
     def play(self):
         self.app.open_path(self.app.need_video().path)
