@@ -13,6 +13,11 @@ class PackageTests(unittest.TestCase):
         root_version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
         self.assertEqual(zervx_ai_editor.__version__, root_version)
 
+    def test_frozen_app_smoke_test_mode_imports_gui_without_opening_window(self):
+        from zervx_ai_editor.__main__ import main
+
+        self.assertEqual(main(["--self-test"]), 0)
+
     def test_all_modules_import(self):
         for module in pkgutil.walk_packages(zervx_ai_editor.__path__, "zervx_ai_editor."):
             try:
