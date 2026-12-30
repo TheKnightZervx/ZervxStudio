@@ -40,9 +40,11 @@ class Upload:
     category: str = "22"
 
     def body(self) -> dict:
-        if not isinstance(self.title, str) or not self.title.strip() or len(self.title) > 100 or any(c in self.title for c in "<>"):
+        if (not isinstance(self.title, str) or not self.title.strip()
+                or len(self.title) > 100 or any(c in self.title for c in "<>")):
             raise YouTubeError("The title needs 1-100 characters, without < or >.")
-        if not isinstance(self.description, str) or len(self.description.encode()) > 5000 or any(c in self.description for c in "<>"):
+        if (not isinstance(self.description, str) or len(self.description.encode()) > 5000
+                or any(c in self.description for c in "<>")):
             raise YouTubeError("The description is too long or contains < or >.")
         if not isinstance(self.tags, list) or any(not isinstance(tag, str) for tag in self.tags):
             raise YouTubeError("Tags must be a list of text values.")
@@ -50,7 +52,8 @@ class Upload:
             raise YouTubeError("Visibility must be private, unlisted or public.")
         if not isinstance(self.made_for_kids, bool):
             raise YouTubeError("Say whether this video is made for kids.")
-        if self.publish_at is not None and not isinstance(self.publish_at, datetime.datetime):
+        if (self.publish_at is not None
+                and not isinstance(self.publish_at, datetime.datetime)):
             raise YouTubeError("The scheduled publish time must be a date and time.")
         status = {"privacyStatus": self.privacy,
                   "selfDeclaredMadeForKids": bool(self.made_for_kids)}
