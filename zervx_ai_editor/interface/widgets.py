@@ -175,6 +175,26 @@ class Timeline(tk.Canvas):
         self.draw()
         return removed
 
+    def undo(self):
+        if not self.model.undo():
+            raise ValueError("There is no timeline edit to undo.")
+        self._restore_selection()
+        self.draw()
+
+    def redo(self):
+        if not self.model.redo():
+            raise ValueError("There is no timeline edit to redo.")
+        self._restore_selection()
+        self.draw()
+
+    def _restore_selection(self):
+        if self.selected_clip_id not in {clip.id for clip in self.model.clips}:
+            self.selected_clip_id = self.model.clips[0].id if self.model.clips else None
+        if self.model.clips:
+            self.marker = min(self.marker, self.model.timeline_duration - 0.001)
+        else:
+            self.marker = 0.0
+
     def _selected_source_time(self):
         if not self.selected_clip_id:
             raise ValueError("Select a clip on the video track first.")
