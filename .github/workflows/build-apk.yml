@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/source"
           unzip -q "$GITHUB_WORKSPACE/ZervxAi.zip" -d "$GITHUB_WORKSPACE/source"
-          SETTINGS_FILE="$(find "$GITHUB_WORKSPACE/source" -type f \\( -name settings.gradle -o -name settings.gradle.kts \\) -not -path '*/.gradle/*' | head -n 1)"
+          SETTINGS_FILE="$(find "$GITHUB_WORKSPACE/source" -type f -name 'settings.gradle*' -not -path '*/.gradle/*' | head -n 1)"
           if [ -z "$SETTINGS_FILE" ]; then
             echo "::error::Could not find settings.gradle or settings.gradle.kts in the ZIP."
             echo "Check that ZervxAi.zip contains the Android project files."
