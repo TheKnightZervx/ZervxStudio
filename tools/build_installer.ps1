@@ -42,9 +42,9 @@ $installedExe = Join-Path $installDir "ZervxAiEditor.exe"
 if (!(Test-Path $installedExe)) {
     throw "Installer did not place ZervxAiEditor.exe in the install directory"
 }
-& $installedExe --self-test
-if ($LASTEXITCODE -ne 0) {
-    throw "Installed application failed its desktop startup smoke test"
+$smokeProcess = Start-Process -FilePath (Resolve-Path $installedExe).Path -ArgumentList "--self-test" -Wait -PassThru
+if ($smokeProcess.ExitCode -ne 0) {
+    throw "Installed application failed its desktop startup smoke test with exit code $($smokeProcess.ExitCode)"
 }
 # The frozen GUI process can briefly remain after Tk destroys its root window.
 # This runner is isolated to the installer smoke test, so close any leftover

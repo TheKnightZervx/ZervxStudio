@@ -22,8 +22,8 @@ if (!(Test-Path $exe)) {
 if (!(Test-Path "dist/ZervxAiEditor/_internal")) {
     throw "PyInstaller output is incomplete: _internal folder is missing"
 }
-& $exe --self-test
-if ($LASTEXITCODE -ne 0) {
-    throw "The packaged application failed its frozen GUI import smoke test"
+$smokeProcess = Start-Process -FilePath (Resolve-Path $exe).Path -ArgumentList "--self-test" -Wait -PassThru
+if ($smokeProcess.ExitCode -ne 0) {
+    throw "The packaged application failed its frozen GUI startup smoke test with exit code $($smokeProcess.ExitCode)"
 }
 Write-Host "Portable build created and frozen GUI import smoke test passed: $exe"
