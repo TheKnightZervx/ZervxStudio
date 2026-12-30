@@ -156,10 +156,16 @@ class Preview(ctk.CTkFrame):
                     pass
             finally:
                 capture.release()
-                try:
-                    frames.put_nowait(None)
-                except queue.Full:
-                    pass
+                # Replace a queued frame so completion is always observable.
+                while True:
+                    try:
+                        frames.put_nowait(None)
+                        break
+                    except queue.Full:
+                        try:
+                            frames.get_nowait()
+                        except queue.Empty:
+                            pass
 
         self._play_thread = threading.Thread(
             target=decode, name="zervx-video-playback", daemon=True)
