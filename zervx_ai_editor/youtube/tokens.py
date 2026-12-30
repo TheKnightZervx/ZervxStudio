@@ -45,8 +45,13 @@ def _validate_token(token: object) -> dict:
     if refresh_token is not None and (not isinstance(refresh_token, str) or not refresh_token):
         raise YouTubeError("Saved sign-in has an invalid refresh token. Connect again.")
     expires_at = token.get("expires_at", 0)
-    if isinstance(expires_at, bool) or not isinstance(expires_at, (int, float)) \\
-            or not math.isfinite(expires_at):
+    try:
+        valid_expiry = (not isinstance(expires_at, bool)
+                        and isinstance(expires_at, (int, float))
+                        and math.isfinite(expires_at))
+    except (OverflowError, TypeError, ValueError):
+        valid_expiry = False
+    if not valid_expiry:
         raise YouTubeError("Saved sign-in has an invalid expiry. Connect again.")
     return token
 
