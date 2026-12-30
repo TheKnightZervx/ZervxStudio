@@ -145,6 +145,8 @@ class TimelineModel:
             position += clip.duration
 
     def _validate_source_range(self, start, end):
+        if isinstance(start, bool) or isinstance(end, bool):
+            raise ValueError("Clip times must be numbers, not booleans.")
         try:
             start, end = float(start), float(end)
         except (TypeError, ValueError) as exc:
