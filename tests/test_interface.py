@@ -243,7 +243,28 @@ class InterfaceTests(unittest.TestCase):
         self.assertIsNone(preview._play_queue, "finished playback kept polling the UI")
         self.assertIsNone(preview._play_thread)
 
-    def test_9_preview_shutdown_waits_for_decoder_worker(self):
+    def test_9_preview_reports_decoder_open_errors(self):
+        preview = self.app.pages["AI Video Editor"].preview
+
+        class FailedCapture:
+            def isOpened(self):
+                return False
+
+            def release(self):
+                pass
+
+        with mock.patch("zervx_ai_editor.interface.widgets.cv2.VideoCapture",
+                        return_value=FailedCapture()):
+            preview.play_file(self.video, 0.0)
+            deadline = time.time() + 3
+            while preview._play_queue is not None and time.time() < deadline:
+                self.app.update()
+                time.sleep(0.01)
+
+        self.assertIsNone(preview._play_queue)
+        self.assertIn("could not open", preview.label.cget("text").lower())
+
+    def test_10_preview_shutdown_waits_for_decoder_worker(self):
         preview = self.app.pages["AI Video Editor"].preview
         started = __import__("threading").Event()
 
