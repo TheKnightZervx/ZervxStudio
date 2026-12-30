@@ -138,8 +138,14 @@ class Timeline(tk.Canvas):
                      if item.timeline_start <= time_value <= item.timeline_end), None)
         if clip is not None:
             self.selected_clip_id = clip.id
-            self.draw()
-        self.seek(fraction)
+            source_time = clip.source_start + time_value - clip.timeline_start
+        else:
+            source_time = time_value
+        # The playhead is in edited-timeline time; preview decoding must use
+        # the corresponding original-source time (important after reordering).
+        self.marker = time_value
+        self.draw()
+        self.on_seek(source_time)
 
     def split_at_marker(self):
         if not self.model.clips:
@@ -162,16 +168,22 @@ class Timeline(tk.Canvas):
         self.draw()
         return removed
 
-    def trim_selected_left(self):
+    def _selected_source_time(self):
+        if not self.selected_clip_id:
+            raise ValueError("Select a clip on the video track first.")
         clip = self.model._clip(self.selected_clip_id)
-        source_time = clip.source_start + self.marker - clip.timeline_start
+        if not clip.timeline_start < self.marker < clip.timeline_end:
+            raise ValueError("Move the playhead inside the selected clip first.")
+        return clip, clip.source_start + self.marker - clip.timeline_start
+
+    def trim_selected_left(self):
+        clip, source_time = self._selected_source_time()
         self.model.trim(clip.id, source_start=source_time)
         self.draw()
         return clip
 
     def trim_selected_right(self):
-        clip = self.model._clip(self.selected_clip_id)
-        source_time = clip.source_start + self.marker - clip.timeline_start
+        clip, source_time = self._selected_source_time()
         self.model.trim(clip.id, source_end=source_time)
         self.draw()
         return clip
