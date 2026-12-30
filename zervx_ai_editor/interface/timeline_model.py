@@ -3,6 +3,7 @@
 Source in/out points are kept separately from timeline position. Reordering
 clips closes gaps because the current exporter concatenates source segments.
 """
+import math
 from dataclasses import dataclass
 from uuid import uuid4
 
@@ -123,8 +124,12 @@ class TimelineModel:
             position += clip.duration
 
     def _validate_source_range(self, start, end):
-        start, end = float(start), float(end)
-        if start < 0 or end > self.duration or end - start < 0.05:
+        try:
+            start, end = float(start), float(end)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Clip times must be numbers.") from exc
+        if (not math.isfinite(start) or not math.isfinite(end) or start < 0
+                or end > self.duration or end - start < 0.05):
             raise ValueError("Clip range must be at least 0.05 seconds and inside the source.")
         return start, end
 
