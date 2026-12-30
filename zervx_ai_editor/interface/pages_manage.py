@@ -1,6 +1,7 @@
 """YouTube, batch queue, projects, settings and about."""
 import datetime
 import math
+import webbrowser
 from dataclasses import fields
 from pathlib import Path
 from tkinter import filedialog, messagebox
@@ -28,9 +29,17 @@ class YouTubePage(Page):
         row = self.row(card)
         self.button(row, "Connect", self.connect)
         self.button(row, "Show channel", self.channel)
+        self.button(row, "List my videos", self.list_videos)
         self.button(row, "Disconnect", self.disconnect, danger=True)
         self.info = self.note(card, "Setup steps are in docs/YOUTUBE_SETUP.md. Sign-in happens "
                                     "on Google's page; no password is asked for here.")
+        self.videos_info = self.note(card, "Your recent channel videos will appear here.")
+        row = self.row(card)
+        self.video_id = self.entry(row, "YouTube video ID", "", 260)
+        self.button(row, "Open selected video", self.open_video)
+        self.note(card, "YouTube's Data API does not provide a source-video download. To edit a "
+                        "video, open/download your own original through YouTube's supported tools, "
+                        "then import that local file in AI Video Editor.")
         card = self.card("Add to publishing queue")
         row = self.row(card)
         self.file = self.entry(row, "Video file", "", 360)
@@ -82,6 +91,24 @@ class YouTubePage(Page):
     def show_channel(self, data):
         self.info.configure(text=f"{data['title']}  •  subscribers: {data['subscribers']}  •  "
                                  f"videos: {data['videos']}")
+
+    def list_videos(self):
+        client = self.client()
+        self.app.run_job("Loading channel videos", lambda c: client.my_videos(),
+                         self.show_videos)
+
+    def show_videos(self, videos):
+        self.videos_info.configure(text="\n".join(
+            f"{item['title']}  •  {item['video_id']}  •  {item['published_at']}"
+            for item in videos) or "No public or accessible uploads were returned.")
+        if videos:
+            self.video_id.set(videos[0]["video_id"])
+
+    def open_video(self):
+        video_id = self.video_id.get().strip()
+        if not video_id or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for ch in video_id):
+            raise ZervxError("Enter a valid YouTube video ID.")
+        webbrowser.open("https://www.youtube.com/watch?v=" + video_id)
 
     def disconnect(self):
         TokenStore(self.app.paths.root / "youtube_token.bin").delete()
@@ -336,6 +363,11 @@ class SettingsPage(Page):
                 else self.entry(row, label, current, 300 if item.type is str else 80))
         self.button(self.row(card), "Save settings", self.save)
 
+        account = self.card("Connected accounts")
+        self.note(account, "Switch the Google account used by YouTube Studio. This removes the "
+                           "saved YouTube sign-in; connect again with the other Google account.")
+        self.button(self.row(account), "Change YouTube account", self.change_youtube_account)
+
         # Subscription catalogue is informational until a payment provider and
         # server-side entitlement verification are configured. Never imply a
         # purchase or activate paid features from this local screen.
@@ -369,6 +401,15 @@ class SettingsPage(Page):
             self.note(plan, "Price: Coming soon")
             self.button(self.row(plan), "Selected" if name == "FREE" else "Coming soon",
                         lambda n=name: self.select_plan(n))
+
+    def change_youtube_account(self):
+        if not messagebox.askyesno(
+                APP_NAME,
+                "Remove the saved YouTube sign-in and choose another Google account next time?"):
+            return
+        TokenStore(self.app.paths.root / "youtube_token.bin").delete()
+        self.app.show("YouTube Studio")
+        self.app.status("YouTube account disconnected. Select Connect and sign in with another account.")
 
     def select_plan(self, name):
         if name != "FREE":
