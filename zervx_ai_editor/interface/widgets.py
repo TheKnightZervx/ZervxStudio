@@ -256,18 +256,29 @@ class Timeline(tk.Canvas):
                              anchor="w", fill=theme.TEXT, font=("Segoe UI", 9))
         self.create_rectangle(left + 2, 70, right - 2, 94, fill=theme.BORDER,
                               outline=theme.GOLD_BRIGHT, width=1)
+        # Analysis and subtitle timestamps are in source-media time. Project
+        # each visible overlap onto the edited timeline so reorder/trim stays accurate.
         for start, end in self.silences:
-            self.create_rectangle(x(start), 70, max(x(start) + 2, x(end)), 94,
-                                  fill=theme.DANGER, outline="")
+            for timeline_start, timeline_end in self.model.source_range_to_timeline_ranges(start, end):
+                self.create_rectangle(x(timeline_start), 70,
+                                      max(x(timeline_start) + 2, x(timeline_end)), 94,
+                                      fill=theme.DANGER, outline="")
         for item in self.highlights:
-            self.create_rectangle(x(item.start), 36, max(x(item.start) + 3, x(item.end)),
-                                  60, outline=theme.GOLD_BRIGHT, width=2)
+            for timeline_start, timeline_end in self.model.source_range_to_timeline_ranges(
+                    item.start, item.end):
+                self.create_rectangle(x(timeline_start), 36,
+                                      max(x(timeline_start) + 3, x(timeline_end)),
+                                      60, outline=theme.GOLD_BRIGHT, width=2)
         for start, _ in self.scenes[1:]:
-            self.create_line(x(start), 34, x(start), 60, fill=theme.TEXT, width=1)
+            for timeline_position in self.model.source_time_positions(start):
+                self.create_line(x(timeline_position), 34, x(timeline_position), 60,
+                                 fill=theme.TEXT, width=1)
         for segment in self.subtitle_segments:
-            self.create_rectangle(x(segment.start), 104,
-                                  max(x(segment.start) + 3, x(segment.end)), 128,
-                                  fill=theme.SUCCESS, outline="")
+            for timeline_start, timeline_end in self.model.source_range_to_timeline_ranges(
+                    segment.start, segment.end):
+                self.create_rectangle(x(timeline_start), 104,
+                                      max(x(timeline_start) + 3, x(timeline_end)), 128,
+                                      fill=theme.SUCCESS, outline="")
         if not self.subtitle_segments:
             self.create_text(left + 8, 116, text="Subtitle clips appear here after transcription",
                              anchor="w", fill=theme.MUTED, font=("Segoe UI", 8))
