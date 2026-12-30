@@ -103,6 +103,21 @@ def _reason(body: bytes) -> str:
         return "unknown error"
 
 
+def _validate_upload_session(url: str) -> str:
+    """Only send OAuth credentials to Google's expected resumable-upload endpoint."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except (TypeError, ValueError) as exc:
+        raise YouTubeError("Google returned an invalid upload session URL.") from exc
+    if (parsed.scheme != "https" or parsed.hostname != "www.googleapis.com"
+            or port not in (None, 443) or parsed.username is not None
+            or parsed.password is not None or parsed.path != "/upload/youtube/v3/videos"
+            or not urllib.parse.parse_qs(parsed.query).get("upload_id")):
+        raise YouTubeError("Google returned an unsafe upload session URL; no video data was sent.")
+    return url
+
+
 class YouTubeClient:
     def __init__(self, client_id, client_secret, store: TokenStore,
                  transport=_default_transport, sleep=time.sleep):
@@ -243,6 +258,9 @@ class YouTubeClient:
         session = {k.lower(): v for k, v in headers.items()}.get("location")
         if status != 200 or not session:
             raise YouTubeError(f"Upload was not accepted: {_reason(reply)}")
+        # The session URL is server-provided. Validate it before forwarding the
+        # OAuth bearer token or any video bytes to that destination.
+        session = _validate_upload_session(session)
 
         offset, failures, query = 0, 0, False
         with path.open("rb") as handle:
