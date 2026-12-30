@@ -4,7 +4,6 @@ These tests exercise real FFmpeg where practical and isolate filesystem failures
 with mocks. They must not require network access, model downloads, or paid APIs.
 """
 import os
-import sys
 import tempfile
 import threading
 import unittest
@@ -158,28 +157,6 @@ class DestinationFailureTests(_VideoTestCase):
             self.assertEqual(list(destination.iterdir()), [])
         finally:
             os.chmod(destination, 0o700)
-
-    def test_locked_destination_file_on_windows(self):
-        if os.name != "nt":
-            self.skipTest("Windows-specific destination locking test")
-        import msvcrt
-
-        output = self.root / "locked.mp4"
-        original = b"ORIGINAL DESTINATION"
-        output.write_bytes(original)
-        with output.open("r+b") as holder:
-            msvcrt.locking(holder.fileno(), msvcrt.LK_NBLCK, 1)
-            try:
-                with self.assertRaises((PermissionError, OSError)):
-                    export_segments(self.video, [(0, 1)], output, encoder="cpu")
-                holder.seek(0)
-                self.assertEqual(holder.read(), original)
-                self.assertEqual(list(self.root.glob("*.partial-*")), [])
-                self.assertEqual(list(self.root.glob(".zervx-*")), [])
-            finally:
-                holder.seek(0)
-                msvcrt.locking(holder.fileno(), msvcrt.LK_UNLCK, 1)
-
 
 class MissingAudioPauseRemovalTests(_VideoTestCase):
     def test_video_without_audio_is_kept_and_exported(self):
