@@ -40,6 +40,8 @@ class YouTubePage(Page):
         self.note(card, "YouTube's Data API does not provide a source-video download. To edit a "
                         "video, open/download your own original through YouTube's supported tools, "
                         "then import that local file in AI Video Editor.")
+        self.note(card, "Failed or interrupted uploads need manual review. Check your channel before "
+                        "adding the video again so an uncertain upload is not accidentally duplicated.")
         card = self.card("Add to publishing queue")
         row = self.row(card)
         self.file = self.entry(row, "Video file", "", 360)
@@ -150,13 +152,18 @@ class YouTubePage(Page):
             for i in items[-10:]) or "The queue is empty.")
 
     def next_waiting(self):
-        item = next((i for i in self.app.store.uploads() if i["status"] != "uploaded"), None)
+        item = next((i for i in self.app.store.uploads() if i["status"] == "waiting"), None)
         if not item:
-            raise ZervxError("Nothing is waiting to be published.")
+            raise ZervxError("No new upload is waiting. Review failed or interrupted items first.")
         return item
 
     def remove(self):
-        self.app.store.remove_upload(self.next_waiting()["id"])
+        if self.app.busy:
+            raise ZervxError("Wait for the current job before changing the publishing queue.")
+        item = next((i for i in self.app.store.uploads() if i["status"] != "uploaded"), None)
+        if not item:
+            raise ZervxError("There is no unfinished queue item to remove.")
+        self.app.store.remove_upload(item["id"])
         self.on_show()
 
     def publish(self):
@@ -169,6 +176,8 @@ class YouTubePage(Page):
                                    f"Visibility: {data['privacy']}\nWhen: {when}"):
             return
         client = self.client()
+
+        self.app.store.set_upload(item["id"], "uploading")
 
         def work(control):
             try:
@@ -183,7 +192,11 @@ class YouTubePage(Page):
             self.on_show()
             self.app.status(f"Uploaded: {video_id}. Check its visibility on YouTube.")
 
-        self.app.run_job("Uploading", work, done)
+        try:
+            self.app.run_job("Uploading", work, done)
+        except Exception:
+            self.app.store.set_upload(item["id"], "waiting")
+            raise
 
     def check_status(self):
         done = [i for i in self.app.store.uploads() if i["video_id"]]
