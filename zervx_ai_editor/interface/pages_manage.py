@@ -1,7 +1,10 @@
 """YouTube, batch queue, projects, settings and about."""
 import datetime
 import math
+import tkinter as tk
 import webbrowser
+
+import customtkinter as ctk
 from dataclasses import fields
 from pathlib import Path
 from tkinter import filedialog, messagebox
@@ -34,12 +37,23 @@ class YouTubePage(Page):
         self.info = self.note(card, "Setup steps are in docs/YOUTUBE_SETUP.md. Sign-in happens "
                                     "on Google's page; no password is asked for here.")
         self.videos_info = self.note(card, "Your recent channel videos will appear here.")
+        self.video_items = {}
+        row = self.row(card)
+        self.video_choice = tk.StringVar(value="Load channel videos first")
+        self.video_menu = ctk.CTkOptionMenu(
+            row, variable=self.video_choice, values=["Load channel videos first"], width=360,
+            fg_color=theme.BORDER, button_color=theme.GOLD,
+            button_hover_color=theme.GOLD_HOVER, text_color=theme.TEXT,
+            dropdown_fg_color=theme.CARD)
+        self.video_menu.pack(side="left", padx=4)
+        self.button(row, "Select video", self.select_video)
+        self.button(row, "Import local original", self.import_selected_source)
         row = self.row(card)
         self.video_id = self.entry(row, "YouTube video ID", "", 260)
         self.button(row, "Open selected video", self.open_video)
-        self.note(card, "YouTube's Data API does not provide a source-video download. To edit a "
-                        "video, open/download your own original through YouTube's supported tools, "
-                        "then import that local file in AI Video Editor.")
+        self.note(card, "YouTube's Data API cannot download the source video. Select a channel "
+                        "video above, then import your own local original here to edit it. "
+                        "Export the finished edit and add that file to the publishing queue.")
         self.note(card, "Failed or interrupted uploads need manual review. Check your channel before "
                         "adding the video again so an uncertain upload is not accidentally duplicated.")
         card = self.card("Add to publishing queue")
