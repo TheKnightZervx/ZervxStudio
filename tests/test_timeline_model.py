@@ -78,6 +78,24 @@ class TimelineModelTests(unittest.TestCase):
             self.model.set_segments([(0, 2), (11.99, 12)])
         self.assertEqual(self.model.export_segments(), before)
 
+    def test_source_ranges_map_to_all_visible_edited_clips(self):
+        right = self.model.split(self.first, 5)
+        self.model.move(right.id, 0)
+        self.assertEqual(
+            self.model.source_range_to_timeline_ranges(1, 7),
+            [(8.0, 12.0), (1.0, 2.0)],
+        )
+        self.assertEqual(self.model.source_time_positions(6), [1.0])
+
+    def test_source_range_mapping_clips_to_trimmed_ranges(self):
+        self.model.trim(self.first, source_start=3, source_end=9)
+        self.assertEqual(
+            self.model.source_range_to_timeline_ranges(0, 12),
+            [(0.0, 6.0)],
+        )
+        self.assertEqual(self.model.source_time_positions(2), [])
+        self.assertEqual(self.model.source_time_positions(4), [1.0])
+
     def test_move_changes_export_order_and_closes_gap(self):
         right = self.model.split(self.first, 5)
         self.model.move(right.id, 0)
