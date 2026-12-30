@@ -62,7 +62,7 @@ class YouTubePage(Page):
         row = self.row(card)
         self.button(row, "Publish next (asks first)", self.publish)
         self.button(row, "Check status", self.check_status)
-        self.button(row, "Remove next waiting", self.remove, danger=True)
+        self.button(row, "Remove next unfinished", self.remove, danger=True)
 
     def client(self):
         client_id, secret = read_client_file(self.client_file.get())
