@@ -184,6 +184,24 @@ class TimelineModelTests(unittest.TestCase):
                 self.model.move(self.first, value)
         self.assertEqual(self.model.export_segments(), [(0.0, 12.0)])
 
+    def test_playback_segments_follow_trimmed_and_reordered_timeline(self):
+        right = self.model.split(self.first, 5)
+        self.model.trim(self.first, source_end=4)
+        self.model.move(right.id, 0)
+        self.assertEqual(self.model.playback_segments_from(1), [(6.0, 12.0), (0.0, 4.0)])
+
+    def test_playback_segments_start_inside_later_clip(self):
+        self.model.set_segments([(5, 9), (0, 3)])
+        self.assertEqual(self.model.playback_segments_from(5), [(0.0, 3.0)])
+
+    def test_playback_segments_at_end_are_empty(self):
+        self.assertEqual(self.model.playback_segments_from(12), [])
+
+    def test_playback_segments_reject_invalid_playhead(self):
+        for value in (True, -1, float("nan"), float("inf"), "bad"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.model.playback_segments_from(value)
+
     def test_unknown_clip_is_rejected(self):
         with self.assertRaises(KeyError):
             self.model.delete("missing")
