@@ -424,6 +424,8 @@ class SettingsPage(Page):
             self.values[item.name] = (
                 self.option(row, label, ENCODERS, current) if item.name == "encoder"
                 else self.entry(row, label, current, 300 if item.type is str else 80))
+            if item.name in ("ffmpeg_dir", "output_dir"):
+                self.button(row, "Browse", lambda name=item.name: self.browse_folder(name))
         self.button(self.row(card), "Save settings", self.save)
 
         account = self.card("Connected accounts")
@@ -464,6 +466,18 @@ class SettingsPage(Page):
             self.note(plan, "Price: Coming soon")
             self.button(self.row(plan), "Selected" if name == "FREE" else "Coming soon",
                         lambda n=name: self.select_plan(n))
+
+    def browse_folder(self, setting_name):
+        if setting_name not in ("ffmpeg_dir", "output_dir"):
+            raise ZervxError("That setting does not accept a folder.")
+        current = self.values[setting_name].get().strip()
+        initial = current if Path(current).is_dir() else str(Path.home())
+        selected = filedialog.askdirectory(
+            title="Choose FFmpeg folder" if setting_name == "ffmpeg_dir"
+            else "Choose output folder",
+            initialdir=initial, mustexist=True)
+        if selected:
+            self.values[setting_name].set(selected)
 
     def change_youtube_account(self):
         if not messagebox.askyesno(
