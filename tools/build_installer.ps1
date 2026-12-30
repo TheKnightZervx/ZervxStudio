@@ -51,12 +51,30 @@ $uninstaller = Join-Path $installDir "unins000.exe"
 if (!(Test-Path $uninstaller)) {
     throw "Installer did not create its uninstaller"
 }
-$uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait -PassThru
+$uninstallLog = Join-Path $env:TEMP "ZervxAiEditor-uninstall-smoke.log"
+$uninstallArguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="' + $uninstallLog + '"'
+$uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList $uninstallArguments -Wait -PassThru
 if ($uninstallProcess.ExitCode -ne 0) {
     throw "Silent uninstall test failed with exit code $($uninstallProcess.ExitCode)"
 }
+# Wait for the tested process to release its image handle, and only stop a
+# remaining process whose executable path belongs to this isolated test install.
+$deadline = (Get-Date).AddSeconds(10)
+do {
+    $runningApp = Get-CimInstance Win32_Process -Filter "Name='ZervxAiEditor.exe'" |
+        Where-Object { $_.ExecutablePath -eq $installedExe }
+    if (!$runningApp -and !(Test-Path $installedExe)) { break }
+    Start-Sleep -Milliseconds 250
+} while ((Get-Date) -lt $deadline)
 if (Test-Path $installedExe) {
-    throw "Uninstaller did not remove the application executable"
+    if ($runningApp) {
+        $runningApp | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Milliseconds 500
+    }
+    if (Test-Path $installedExe) {
+        if (Test-Path $uninstallLog) { Get-Content $uninstallLog -Tail 60 | Write-Host }
+        throw "Uninstaller did not remove the application executable (see uninstall log above)"
+    }
 }
 if (!(Test-Path $dataDir)) {
     throw "Uninstall unexpectedly removed user data"
