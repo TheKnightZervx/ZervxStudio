@@ -185,6 +185,31 @@ class YouTubeClient:
                 "subscribers": stats.get("subscriberCount", "hidden"),
                 "videos": stats.get("videoCount", "0")}
 
+    def my_videos(self, limit: int = 10) -> list[dict]:
+        """Return recent uploads from the connected channel; never downloads media."""
+        if not isinstance(limit, int) or not 1 <= limit <= 50:
+            raise YouTubeError("Video list limit must be between 1 and 50.")
+        channels = self._get("channels", part="contentDetails", mine="true").get("items", [])
+        if not channels:
+            raise YouTubeError("This Google account has no YouTube channel.")
+        uploads_id = channels[0].get("contentDetails", {}).get(
+            "relatedPlaylists", {}).get("uploads")
+        if not uploads_id:
+            raise YouTubeError("YouTube did not return an uploads playlist for this channel.")
+        items = self._get("playlistItems", part="snippet,contentDetails",
+                          playlistId=uploads_id, maxResults=limit).get("items", [])
+        videos = []
+        for item in items:
+            snippet = item.get("snippet", {})
+            video_id = item.get("contentDetails", {}).get("videoId")
+            if video_id:
+                videos.append({
+                    "video_id": video_id,
+                    "title": snippet.get("title", "Untitled video"),
+                    "published_at": snippet.get("publishedAt", ""),
+                })
+        return videos
+
     def video_status(self, video_id: str) -> dict:
         items = self._get("videos", part="status,processingDetails", id=video_id).get("items")
         if not items:
