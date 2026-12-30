@@ -151,7 +151,7 @@ class InterfaceTests(unittest.TestCase):
                 "zervx_ai_editor.interface.pages_manage.filedialog.askopenfilename",
                 return_value=str(self.video)):
             youtube.import_selected_source()
-        self.assertEqual(self.app.video.path, self.video)
+        self.assertTrue(self.app.video.path.samefile(self.video))
         self.assertIn("\n", youtube.videos_info.cget("text"))
         youtube.disconnect()
         self.assertEqual(youtube.video_choice.get(), "Load channel videos first")
