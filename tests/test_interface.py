@@ -311,7 +311,7 @@ class InterfaceTests(unittest.TestCase):
         self.assertIn("decoder initialization failed",
                       preview.label.cget("text").lower())
 
-    def test_10_preview_shutdown_waits_for_decoder_worker(self):
+    def test_99_preview_shutdown_waits_for_decoder_worker(self):
         preview = self.app.pages["AI Video Editor"].preview
         started = __import__("threading").Event()
 
