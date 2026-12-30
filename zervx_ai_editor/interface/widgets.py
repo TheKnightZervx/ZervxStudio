@@ -17,12 +17,17 @@ class Preview(ctk.CTkFrame):
     def __init__(self, master, app, size=(560, 315)):
         super().__init__(master, fg_color=theme.CARD)
         self.app, self.size, self.image = app, size, None
-        self._pool, self._pending = ThreadPoolExecutor(max_workers=1), None
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="zervx-preview")
+        self._pending = None
+        self._closed = False
+        self._request_id = 0
         self.label = ctk.CTkLabel(self, text="No picture yet", width=size[0], height=size[1],
                                   text_color=theme.MUTED)
         self.label.pack(padx=8, pady=8)
 
     def show_file(self, path) -> None:
+        if self._closed:
+            return
         with Image.open(path) as source:
             picture = source.convert("RGB")
         scale = min(self.size[0] / picture.width, self.size[1] / picture.height)
@@ -31,7 +36,11 @@ class Preview(ctk.CTkFrame):
         self.label.configure(image=self.image, text="")
 
     def show_frame(self, video, time: float) -> None:
+        if self._closed:
+            return
         folder = self.app.ffmpeg_dir
+        self._request_id += 1
+        request_id = self._request_id
 
         def load():
             with tempfile.TemporaryDirectory() as temp:
@@ -40,22 +49,49 @@ class Preview(ctk.CTkFrame):
                     source.thumbnail(self.size)
                     return source.convert("RGB")
 
-        self._pending = future = self._pool.submit(load)
+        try:
+            future = self._pool.submit(load)
+        except RuntimeError:  # executor may already be shutting down
+            return
+        self._pending = future
 
         def poll():
-            if future is not self._pending:       # a newer request replaced this one
+            if self._closed or request_id != self._request_id:
                 return
             if not future.done():
-                self.after(60, poll)
-            elif future.exception():
-                self.label.configure(image=None, text="Preview not available")
-            else:
-                picture = future.result()
+                try:
+                    self.after(60, poll)
+                except tk.TclError:
+                    self.close()
+                return
+            if future.cancelled() or future.exception():
+                if not self._closed:
+                    try:
+                        self.label.configure(image=None, text="Preview not available")
+                    except tk.TclError:
+                        self.close()
+                return
+            picture = future.result()
+            if self._closed:
+                return
+            try:
                 self.image = ctk.CTkImage(light_image=picture, dark_image=picture,
                                           size=picture.size)
                 self.label.configure(image=self.image, text="")
+            except tk.TclError:
+                self.close()
 
         poll()
+
+    def close(self) -> None:
+        """Stop accepting preview work and prevent callbacks touching destroyed widgets."""
+        if self._closed:
+            return
+        self._closed = True
+        self._request_id += 1
+        if self._pending is not None:
+            self._pending.cancel()
+        self._pool.shutdown(wait=False, cancel_futures=True)
 
 
 class Timeline(tk.Canvas):
@@ -121,8 +157,6 @@ class Timeline(tk.Canvas):
             self.create_rectangle(left, top, right, bottom, fill=theme.CARD,
                                   outline=theme.BORDER)
 
-        # The loaded source occupies the video and audio lanes; analysis marks
-        # and subtitle blocks are layered over those tracks when available.
         self.create_rectangle(left + 2, 36, right - 2, 60, fill=theme.BORDER,
                               outline=theme.GOLD, width=1)
         self.create_text(left + 9, 48, text=self.media_name, anchor="w",
