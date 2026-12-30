@@ -11,10 +11,13 @@ import cv2
 import customtkinter as ctk
 from PIL import Image
 
+from zervx_ai_editor.core.errors import ZervxError
 from zervx_ai_editor.core.jobs import JobControl
 from zervx_ai_editor.interface import theme
 from zervx_ai_editor.interface.timeline_model import TimelineModel
 from zervx_ai_editor.thumbnail_engine.thumbnails import extract_frame
+from zervx_ai_editor.video_engine.playback import PreviewClock, pcm_blocks
+from zervx_ai_editor.video_engine.probe import probe
 
 
 class Preview(ctk.CTkFrame):
@@ -23,6 +26,7 @@ class Preview(ctk.CTkFrame):
     def __init__(self, master, app, size=(560, 315)):
         super().__init__(master, fg_color=theme.CARD)
         self.app, self.size, self.image = app, size, None
+        self.on_notice = None
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="zervx-preview")
         self._pending = None
         self._pending_control = None
@@ -124,7 +128,9 @@ class Preview(ctk.CTkFrame):
         self.stop_playback()
         stop = threading.Event()
         frames = queue.Queue(maxsize=1)
-        session = {"stop": stop, "queue": frames, "error": None}
+        session = {"stop": stop, "queue": frames, "error": None, "clock": None,
+                   "paused": False, "notice": ""}
+        folder = self.app.ffmpeg_dir
         self._play_stop, self._play_queue = stop, frames
         self._play_session = session
         self._play_error = None
@@ -141,6 +147,8 @@ class Preview(ctk.CTkFrame):
                 ranges = segments if segments is not None else [
                     (max(0.0, float(start_time)), float("inf"))
                 ]
+                clock = self._start_clock(video, ranges, folder, session, stop)
+                offset, shown_at = 0.0, 0.0
                 for source_start, source_end in ranges:
                     if stop.is_set():
                         break
@@ -152,11 +160,24 @@ class Preview(ctk.CTkFrame):
                     while last_frame is None or frame_index < last_frame:
                         if stop.is_set():
                             break
-                        started = time.monotonic()
                         ok, frame = capture.read()
                         if not ok:
                             break
+                        # When this frame is due on the edited timeline.
+                        due = offset + max(0.0, frame_index / fps - float(source_start))
                         frame_index += 1
+                        while clock.now() < due - 0.002 or clock.paused:
+                            if stop.wait(0.005):
+                                break
+                        if stop.is_set():
+                            break
+                        session["notice"] = clock.notice
+                        # Skip drawing late frames to catch up with the sound,
+                        # but keep the picture moving on very slow computers.
+                        late = clock.now() - due > interval * 1.5
+                        if late and time.monotonic() - shown_at < 0.25:
+                            continue
+                        shown_at = time.monotonic()
                         frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                         picture = Image.fromarray(frame)
                         picture.thumbnail(self.size)
@@ -168,14 +189,20 @@ class Preview(ctk.CTkFrame):
                             frames.put_nowait(picture)
                         except queue.Full:
                             pass
-                        stop.wait(max(0.0, interval - (time.monotonic() - started)))
                     if source_end == float("inf"):
                         break
+                    offset += float(source_end) - float(source_start)
             except Exception as exc:
                 # Keep the error on this session; an old decoder must never
                 # overwrite the state belonging to a newer playback request.
                 session["error"] = exc
             finally:
+                clock = session["clock"]
+                if clock is not None:
+                    # Let the last moments of sound finish unless Stop was pressed.
+                    if not stop.is_set() and session["error"] is None and clock.has_audio:
+                        stop.wait(0.15)
+                    clock.close()
                 if capture is not None:
                     try:
                         capture.release()
@@ -199,12 +226,45 @@ class Preview(ctk.CTkFrame):
         self._play_thread.start()
         self._poll_playback(session)
 
+    def _start_clock(self, video, ranges, folder, session, stop):
+        """Start timeline sound if possible; otherwise a silent clock with a reason."""
+        blocks, notice = None, ""
+        try:
+            info = probe(video, folder)
+            if info.audio_tracks:
+                bounded = [(float(a), min(float(b), info.duration)) for a, b in ranges]
+                blocks = pcm_blocks(info.path, [(a, b) for a, b in bounded if b > a],
+                                    ffmpeg_dir=folder, stop=stop)
+        except ZervxError as exc:
+            notice = f"No sound: {exc}"
+        clock = session["clock"] = PreviewClock(blocks)
+        clock.notice = clock.notice or notice
+        if session["paused"]:
+            clock.pause()
+        return clock
+
+    def toggle_pause(self) -> bool:
+        """Pause or resume playback. Returns True when now paused."""
+        session = self._play_session
+        if session is None:
+            return False
+        session["paused"] = not session["paused"]
+        clock = session["clock"]
+        if clock is not None:
+            clock.pause() if session["paused"] else clock.resume()
+        return session["paused"]
+
     def _poll_playback(self, session=None) -> None:
         session = session or self._play_session
         if self._closed or session is None or session is not self._play_session:
             return
         self._play_poll_id = None
         frames = session["queue"]
+        if session["notice"] and self.on_notice:
+            notice, session["notice"] = session["notice"], ""
+            if notice != session.get("told"):
+                session["told"] = notice
+                self.on_notice(notice)
         try:
             frame = frames.get_nowait()
         except queue.Empty:

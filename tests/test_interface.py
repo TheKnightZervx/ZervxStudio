@@ -388,6 +388,39 @@ class InterfaceTests(unittest.TestCase):
         self.wait()
 
 
+    def test_9a_preview_picture_waits_for_sound(self):
+        from tests.test_playback import FakePlayer
+
+        player = FakePlayer()
+        self.app.load_video(self.video)
+        preview = self.app.pages["AI Video Editor"].preview
+        with mock.patch("zervx_ai_editor.video_engine.playback.WaveOutPlayer",
+                        return_value=player), \
+                mock.patch("zervx_ai_editor.video_engine.playback.PreviewClock.STALL_SECONDS",
+                           60):
+            preview.play_file(self.video, segments=[(0.0, 1.0)])
+            worker = preview._play_thread
+            self.pump(1.0)
+            self.assertGreater(player.written, 0)
+            self.assertTrue(worker.is_alive(), "picture ran ahead of the sound")
+            self.assertTrue(preview.toggle_pause())
+            self.assertTrue(player.paused)
+            self.assertFalse(preview.toggle_pause())
+            player.heard = 1.0
+            deadline = time.time() + 10
+            while worker.is_alive() and time.time() < deadline:
+                self.pump(0.05)
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(player.closed)
+        self.assertEqual(self.errors, [])
+
+    def pump(self, seconds):
+        end = time.time() + seconds
+        while time.time() < end:
+            self.app.update()
+            time.sleep(0.01)
+
+
 class SplashTimingTests(unittest.TestCase):
     @unittest.skipUnless(HAVE_GUI, "needs Windows, Tk and CustomTkinter")
     def test_splash_then_window(self):

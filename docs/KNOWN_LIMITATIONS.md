@@ -3,9 +3,12 @@
 This is a development/test build, not a production release.
 
 - **Preview:** the editor plays decoded video frames inside the app and follows the
-  timeline's clip order, trims and playhead position. Audio is not played in the
-  preview yet, and playback is not a full real-time audio/video compositor.
-  **Open in player** remains available for the original source.
+  timeline's clip order, trims and playhead position. It plays the first audio track
+  only, through the default Windows output device (other tracks are not mixed).
+  Without a device, or if the device stops, the picture continues silently and the
+  editor says why. On slow computers frames are skipped to stay with the sound.
+  Audible synchronization has not yet been checked by ear on real hardware, and
+  Bluetooth devices may add delay.
 - **Timeline:** video segments can be split, trimmed, moved and exported. Audio and
   subtitle lanes are visual overlays/analysis aids, not a full independent
   multitrack audio/video compositor.

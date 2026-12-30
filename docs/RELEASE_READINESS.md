@@ -17,7 +17,7 @@ A green CI run is necessary, but it is not a production-release approval.
 
 ## Product blockers — do not mark release-ready
 
-- [ ] In-app audio playback with reliable audio/video synchronization.
+- [ ] In-app audio playback with reliable audio/video synchronization (implemented and tested with a stand-in device; needs a listening test on real Windows hardware).
 - [x] Timeline-aware video preview: split, trim, move, reorder and playhead position are reflected in the video-only preview; automated coverage added for segment seek order and frame bounds.
 - [ ] Full multitrack audio/video composition and synchronization behavior documented and tested, or clearly scoped out of the first release.
 - [ ] YouTube OAuth and upload verified by the channel owner against a real account. Never commit OAuth client secrets or tokens.

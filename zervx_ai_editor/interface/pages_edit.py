@@ -65,12 +65,14 @@ class VideoEditor(Page):
         self.button(view, "Scroll left", lambda: self.timeline.scroll_view(-1))
         self.button(view, "Scroll right", lambda: self.timeline.scroll_view(1))
         self.position = self.note(
-            card, "Play preview decodes video inside this window. Audio playback is not included yet. "
-                 "Shift + mouse wheel scrolls the timeline horizontally.")
+            card, "Play preview follows your timeline edits, with sound from the first audio track. "
+                  "Shift + mouse wheel scrolls the timeline horizontally.")
+        self.preview.on_notice = lambda text: self.position.configure(text=text)
         row = self.row(card)
         self.button(row, "Open video", self.app.choose_video)
         self.button(row, "Analyze", self.analyse)
         self.button(row, "Play preview", self.play)
+        self.button(row, "Pause / resume", self.preview.toggle_pause)
         self.button(row, "Stop preview", self.preview.stop_playback)
         self.button(row, "Split clip", self.split_clip)
         self.button(row, "Trim left", self.trim_left)

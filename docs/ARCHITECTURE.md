@@ -30,6 +30,9 @@ processing engines so most media logic can be tested without creating a window.
 - `shorts_engine/`: highlight-to-Shorts generation and OpenCV framing.
 - `subtitle_engine/`: optional Faster-Whisper transcription, word timing, SRT/ASS
   formatting and burn-in.
+- `video_engine/playback.py`, `audio_output.py`: preview sound. FFmpeg streams the
+  timeline's audio to Windows waveOut; the sound card's position is the clock that
+  video frames follow, with the system timer as fallback.
 - `audio_engine/`: enhancement, loudness normalization, fades, music and effects.
 - `thumbnail_engine/` and `content_assistant/`: local thumbnail rendering and
   template-based content assistance, with optional local Ollama integration.
