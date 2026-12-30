@@ -64,6 +64,10 @@ class VideoEditor(Page):
         self.button(row, "Analyze", self.analyse)
         self.button(row, "Play original", self.play)
         self.button(row, "Split clip", self.split_clip)
+        self.button(row, "Trim left", self.trim_left)
+        self.button(row, "Trim right", self.trim_right)
+        self.button(row, "Move left", lambda: self.move_clip(-1))
+        self.button(row, "Move right", lambda: self.move_clip(1))
         self.button(row, "Delete clip", self.delete_clip)
         card = self.card("Trim and export")
         row = self.row(card)
@@ -94,6 +98,15 @@ class VideoEditor(Page):
 
     def split_clip(self):
         self.app.safely(self.timeline.split_at_marker)
+
+    def trim_left(self):
+        self.app.safely(self.timeline.trim_selected_left)
+
+    def trim_right(self):
+        self.app.safely(self.timeline.trim_selected_right)
+
+    def move_clip(self, direction):
+        self.app.safely(lambda: self.timeline.move_selected(direction))
 
     def delete_clip(self):
         self.app.safely(self.timeline.delete_selected)
@@ -131,7 +144,7 @@ class VideoEditor(Page):
         clips = self.timeline.model.export_segments()
         if len(clips) == 1 and clips[0] == (0.0, info.duration):
             clips = [(start, end)]
-        output = unused(output_folder(info.path, settings) / f"{info.path.stem} edit.mp4")
+        output = unused(output_folder(info.path, settings) / f"{info.path.stem} trim.mp4")
         resolution = self.resolution.get()
         self.app.run_job("Exporting", lambda c: [export_segments(
             info.path, clips, output, resolution=resolution,
