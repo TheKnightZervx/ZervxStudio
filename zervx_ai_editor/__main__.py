@@ -14,11 +14,17 @@ from zervx_ai_editor.video_engine.probe import probe
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="zervx_ai_editor", description=APP_NAME)
     parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument("--self-test", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("command", choices=["gui", "info", "scenes", "silence", "remove-pauses"],
                         nargs="?", default="gui")
     parser.add_argument("video", nargs="?")
     parser.add_argument("output", nargs="?")
     args = parser.parse_args(argv)
+    if args.self_test:
+        # Import the complete desktop interface without creating a window. This
+        # verifies the frozen GUI package and bundled resources in CI.
+        from zervx_ai_editor.interface.app import App  # noqa: F401
+        return 0
     if args.command == "gui":
         try:
             from zervx_ai_editor.interface.app import run
