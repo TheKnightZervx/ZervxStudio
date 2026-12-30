@@ -66,6 +66,18 @@ class TimelineModelTests(unittest.TestCase):
         self.assertEqual(self.model.timeline_duration, 7.0)
         self.assertEqual(self.model.source_time_at(1.0), 6.0)
 
+    def test_set_segments_restores_order_and_reflows(self):
+        self.model.set_segments([(5, 9), (0, 3)])
+        self.assertEqual(self.model.export_segments(), [(5.0, 9.0), (0.0, 3.0)])
+        self.assertEqual([clip.timeline_start for clip in self.model.clips], [0.0, 4.0])
+        self.assertEqual(self.model.timeline_duration, 7.0)
+
+    def test_set_segments_rejects_invalid_data_without_partial_update(self):
+        before = self.model.export_segments()
+        with self.assertRaises(ValueError):
+            self.model.set_segments([(0, 2), (11.99, 12)])
+        self.assertEqual(self.model.export_segments(), before)
+
     def test_move_changes_export_order_and_closes_gap(self):
         right = self.model.split(self.first, 5)
         self.model.move(right.id, 0)
