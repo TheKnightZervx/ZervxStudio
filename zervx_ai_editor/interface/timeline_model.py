@@ -114,6 +114,17 @@ class TimelineModel:
         self._reflow()
         return clip
 
+    def set_segments(self, segments):
+        """Replace the edit with validated source ranges in the supplied order."""
+        clips = []
+        for segment in segments:
+            if not isinstance(segment, (list, tuple)) or len(segment) != 2:
+                raise ValueError("Each timeline segment must contain a source start and end.")
+            start, end = self._validate_source_range(*segment)
+            clips.append(Clip(start, end, 0.0, uuid4().hex))
+        self.clips = clips
+        self._reflow()
+
     def export_segments(self):
         """Return source ranges in timeline order for the current edit."""
         return [(clip.source_start, clip.source_end) for clip in self.clips]
