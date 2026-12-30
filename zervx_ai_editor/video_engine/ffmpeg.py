@@ -38,8 +38,11 @@ def run_ffmpeg(args, *, ffmpeg_dir="", duration=None, control: JobControl | None
                "-loglevel", loglevel, "-progress", "pipe:1", *map(str, args)]
     # stderr goes to a file so a chatty run can never fill a pipe and hang.
     with tempfile.TemporaryFile() as errors:
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors,
-                                   creationflags=NO_WINDOW, cwd=cwd)
+        try:
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors,
+                                       creationflags=NO_WINDOW, cwd=cwd)
+        except OSError as exc:
+            raise FFmpegError(f"Could not start FFmpeg: {exc}") from exc
         finished = threading.Event()
 
         def watch_for_cancel():
