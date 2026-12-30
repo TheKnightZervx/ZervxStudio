@@ -32,6 +32,7 @@ class Preview(ctk.CTkFrame):
         self._play_stop = None
         self._play_thread = None
         self._play_queue = None
+        self._play_session = None
         self._play_error = None
         self.label = ctk.CTkLabel(self, text="No picture yet", width=size[0], height=size[1],
                                   text_color=theme.MUTED)
@@ -123,7 +124,9 @@ class Preview(ctk.CTkFrame):
         self.stop_playback()
         stop = threading.Event()
         frames = queue.Queue(maxsize=1)
+        session = {"stop": stop, "queue": frames, "error": None}
         self._play_stop, self._play_queue = stop, frames
+        self._play_session = session
         self._play_error = None
 
         def decode():
@@ -154,7 +157,10 @@ class Preview(ctk.CTkFrame):
             except Exception as exc:
                 # Keep the error separate from the bounded frame queue. A full
                 # queue must not hide the reason playback stopped.
-                self._play_error = exc
+                # Keep failures on this playback session. A stopped decoder
+                # may finish after a new session starts; it must never overwrite
+                # the new session's error state.
+                session["error"] = exc
             finally:
                 capture.release()
                 # Replace a queued frame so completion is always observable.
@@ -171,37 +177,44 @@ class Preview(ctk.CTkFrame):
         self._play_thread = threading.Thread(
             target=decode, name="zervx-video-playback", daemon=True)
         self._play_thread.start()
-        self._poll_playback()
+        self._poll_playback(session)
 
-    def _poll_playback(self) -> None:
-        if self._closed or self._play_queue is None:
+    def _poll_playback(self, session=None) -> None:
+        session = session or self._play_session
+        if self._closed or session is None or session is not self._play_session:
             return
+        frames = session["queue"]
         try:
-            frame = self._play_queue.get_nowait()
+            frame = frames.get_nowait()
         except queue.Empty:
             frame = ...
         if frame is None:
-            error = self._play_error
+            error = session["error"]
             if error is not None and not self._closed:
                 self.label.configure(image=None, text="Playback unavailable: " + str(error))
-            self._play_queue = None
-            self._play_stop = None
-            self._play_thread = None
-            self._play_error = None
+            if session is self._play_session:
+                self._play_queue = None
+                self._play_stop = None
+                self._play_thread = None
+                self._play_session = None
+                self._play_error = None
             return
         if frame is not ...:
             self.image = ctk.CTkImage(light_image=frame, dark_image=frame, size=frame.size)
             self.label.configure(image=self.image, text="")
         try:
-            self._play_poll_id = self.after(15, self._poll_playback)
+            self._play_poll_id = self.after(15, lambda: self._poll_playback(session))
         except tk.TclError:
             self.stop_playback()
 
     def stop_playback(self) -> None:
         """Stop the decoder and cancel its UI polling callback."""
+        session = self._play_session
         stop = self._play_stop
         if stop is not None:
             stop.set()
+        if session is not None:
+            session["stop"].set()
         poll_id = getattr(self, "_play_poll_id", None)
         if poll_id is not None:
             try:
@@ -213,6 +226,7 @@ class Preview(ctk.CTkFrame):
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=2.0)
         self._play_stop = self._play_queue = self._play_thread = None
+        self._play_session = None
         self._play_error = None
 
     def close(self) -> None:
