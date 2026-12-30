@@ -137,6 +137,21 @@ class TimelineModelTests(unittest.TestCase):
         self.assertTrue(self.model.undo())
         self.assertEqual(self.model.export_segments(), [(5.0, 12.0), (0.0, 5.0)])
 
+    def test_undo_redo_trim(self):
+        self.model.trim(self.first, source_start=2, source_end=10)
+        self.assertEqual(self.model.export_segments(), [(2.0, 10.0)])
+        self.model.undo()
+        self.assertEqual(self.model.export_segments(), [(0.0, 12.0)])
+        self.model.redo()
+        self.assertEqual(self.model.export_segments(), [(2.0, 10.0)])
+
+    def test_undo_redo_project_segment_restore(self):
+        self.model.set_segments([(5, 9), (0, 3)])
+        self.model.undo()
+        self.assertEqual(self.model.export_segments(), [(0.0, 12.0)])
+        self.model.redo()
+        self.assertEqual(self.model.export_segments(), [(5.0, 9.0), (0.0, 3.0)])
+
     def test_undo_without_history_is_noop(self):
         self.assertFalse(self.model.undo())
         self.assertFalse(self.model.redo())
