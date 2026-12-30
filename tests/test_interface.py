@@ -133,6 +133,20 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
 
+    def test_7_preview_shutdown_waits_for_decoder_worker(self):
+        preview = self.app.pages["AI Video Editor"].preview
+        started = __import__("threading").Event()
+
+        def decode():
+            started.set()
+            time.sleep(0.15)
+
+        future = preview._pool.submit(decode)
+        self.assertTrue(started.wait(5), "preview worker did not start")
+        preview.close()
+        self.assertTrue(future.done(), "preview worker survived UI shutdown")
+        self.assertTrue(preview._closed)
+
     def test_6_edits_are_kept_and_video_is_locked_during_jobs(self):
         self.app.load_video(self.video)
         subtitles = self.page("AI Subtitles")
