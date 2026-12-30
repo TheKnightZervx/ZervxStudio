@@ -5,19 +5,20 @@ A green CI run is necessary, but it is not a production-release approval.
 
 ## Current verified build
 
-- Latest checked commit: `9c34addac6b57232c82b7f111a2810846c3d8379`
-- GitHub Actions run: [Windows CI #241](https://github.com/TheKnightZervx/ZervxStudio/actions/runs/52832479888)
+- Latest checked commit: `03296f25d726567d3e59580fae98cc93d0bb7925`
+- GitHub Actions run: [Windows CI #248](https://github.com/TheKnightZervx/ZervxStudio/actions/runs/52835098588)
 - Python 3.11 tests: passed
 - Python 3.12 tests: passed
 - Speech-recognition integration check: passed
 - Windows portable build: passed
 - Windows installer install/launch/uninstall smoke test: passed
-- Installer artifact is a temporary CI artifact, not a public release. CI artifacts expire.
+- All four CI jobs passed: Python 3.11, Python 3.12, speech-recognition integration, and Windows portable build/installer smoke test.
+- Portable and installer artifacts were produced for this run. They are temporary CI artifacts, not a public release.
 
 ## Product blockers — do not mark release-ready
 
 - [ ] In-app audio playback with reliable audio/video synchronization.
-- [ ] Timeline-aware preview: split, trim, move and reorder edits must be reflected during preview, not only during export.
+- [x] Timeline-aware video preview: split, trim, move, reorder and playhead position are reflected in the video-only preview; automated coverage added for segment seek order and frame bounds.
 - [ ] Full multitrack audio/video composition and synchronization behavior documented and tested, or clearly scoped out of the first release.
 - [ ] YouTube OAuth and upload verified by the channel owner against a real account. Never commit OAuth client secrets or tokens.
 - [ ] Confirm upload progress, cancellation, retry/recovery behavior and duplicate-upload safeguards with real-world testing.
