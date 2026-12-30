@@ -46,6 +46,12 @@ if (!(Test-Path $installedExe)) {
 if ($LASTEXITCODE -ne 0) {
     throw "Installed application failed its desktop startup smoke test"
 }
+# The frozen GUI process can briefly remain after Tk destroys its root window.
+# This runner is isolated to the installer smoke test, so close any leftover
+# instance before verifying that uninstall removes the application files.
+Get-Process -Name "ZervxAiEditor" -ErrorAction SilentlyContinue |
+    Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 500
 
 $uninstaller = Join-Path $installDir "unins000.exe"
 if (!(Test-Path $uninstaller)) {
@@ -61,14 +67,13 @@ if ($uninstallProcess.ExitCode -ne 0) {
 # remaining process whose executable path belongs to this isolated test install.
 $deadline = (Get-Date).AddSeconds(10)
 do {
-    $runningApp = Get-CimInstance Win32_Process -Filter "Name='ZervxAiEditor.exe'" |
-        Where-Object { $_.ExecutablePath -eq $installedExe }
+    $runningApp = Get-Process -Name "ZervxAiEditor" -ErrorAction SilentlyContinue
     if (!$runningApp -and !(Test-Path $installedExe)) { break }
     Start-Sleep -Milliseconds 250
 } while ((Get-Date) -lt $deadline)
 if (Test-Path $installedExe) {
     if ($runningApp) {
-        $runningApp | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        $runningApp | Stop-Process -Force -ErrorAction SilentlyContinue
         Start-Sleep -Milliseconds 500
     }
     if (Test-Path $installedExe) {
