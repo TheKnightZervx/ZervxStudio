@@ -64,6 +64,12 @@ class YouTubeTests(unittest.TestCase):
             client.upload(yt.Upload(self.video, "t", made_for_kids=False), approved=False)
         with self.assertRaises(YouTubeError):
             yt.Upload(self.video, "t").body()
+        for invalid in ("no", 1):
+            with self.subTest(made_for_kids=invalid), self.assertRaises(YouTubeError):
+                yt.Upload(self.video, "t", made_for_kids=invalid).body()
+        for invalid_tags in ("gaming", [1]):
+            with self.subTest(tags=invalid_tags), self.assertRaises(YouTubeError):
+                yt.Upload(self.video, "t", tags=invalid_tags, made_for_kids=False).body()
 
     def test_schedule_rules(self):
         later = datetime.datetime.now().astimezone() + datetime.timedelta(days=1)
