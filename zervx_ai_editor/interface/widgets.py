@@ -130,17 +130,17 @@ class Timeline(tk.Canvas):
         self.draw()
 
     def _click(self, event):
-        if not self.duration:
+        edited_duration = self.model.timeline_duration
+        if edited_duration <= 0:
             return
         fraction = min(1.0, max(0.0, (event.x - 92) / max(1, self._track_width())))
-        time_value = fraction * self.duration
+        time_value = min(edited_duration, fraction * edited_duration)
         clip = next((item for item in self.model.clips
-                     if item.timeline_start <= time_value <= item.timeline_end), None)
-        if clip is not None:
-            self.selected_clip_id = clip.id
-            source_time = clip.source_start + time_value - clip.timeline_start
-        else:
-            source_time = time_value
+                     if item.timeline_start <= time_value < item.timeline_end), None)
+        if clip is None:
+            return
+        self.selected_clip_id = clip.id
+        source_time = clip.source_start + time_value - clip.timeline_start
         # The playhead is in edited-timeline time; preview decoding must use
         # the corresponding original-source time (important after reordering).
         self.marker = time_value
@@ -205,10 +205,13 @@ class Timeline(tk.Canvas):
         return clip
 
     def seek(self, fraction: float) -> None:
-        if self.duration:
-            self.marker = min(1.0, max(0.0, fraction)) * self.duration
+        edited_duration = self.model.timeline_duration
+        if edited_duration:
+            self.marker = min(1.0, max(0.0, fraction)) * edited_duration
+            source_time = self.model.source_time_at(self.marker)
             self.draw()
-            self.on_seek(self.marker)
+            if source_time is not None:
+                self.on_seek(source_time)
 
     def draw(self):
         self.delete("all")
@@ -221,12 +224,15 @@ class Timeline(tk.Canvas):
                              anchor="w", fill=theme.MUTED, font=("Segoe UI", 11))
             return
 
-        x = lambda value: left + max(0, min(self.duration, value)) / self.duration * width
+        edited_duration = self.model.timeline_duration
+        if edited_duration <= 0:
+            return
+        x = lambda value: left + max(0, min(edited_duration, value)) / edited_duration * width
         for tick in range(6):
             fraction = tick / 5
             tx = left + fraction * width
             self.create_line(tx, 25, tx, 133, fill=theme.BORDER)
-            self.create_text(tx, 15, text=f"{self.duration * fraction:.1f}s",
+            self.create_text(tx, 15, text=f"{edited_duration * fraction:.1f}s",
                              fill=theme.MUTED, font=("Segoe UI", 8))
 
         lanes = [(34, 62, "VIDEO", theme.GOLD), (68, 96, "AUDIO", theme.GOLD_BRIGHT),
