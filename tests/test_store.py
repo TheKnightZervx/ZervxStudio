@@ -42,6 +42,13 @@ class StoreTests(unittest.TestCase):
                 self.store.save_project("Demo", data)
         self.assertEqual(self.store.projects(), {})
 
+    def test_invalid_update_preserves_existing_project(self):
+        original = {"schema_version": 2, "video": "safe.mp4"}
+        self.store.save_project("Demo", original)
+        with self.assertRaises(ValueError):
+            self.store.save_project("Demo", {"duration": float("nan")})
+        self.assertEqual(self.store.projects()["Demo"], original)
+
     def test_delete_project_does_not_affect_other_projects(self):
         self.store.save_project("One", {"video": "one.mp4"})
         self.store.save_project("Two", {"video": "two.mp4"})
