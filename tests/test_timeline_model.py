@@ -24,10 +24,11 @@ class TimelineModelTests(unittest.TestCase):
         self.assertEqual(clip.timeline_end, 10.0)
 
     def test_trim_rejects_invalid_range(self):
-        with self.assertRaises(ValueError):
-            self.model.trim(self.first, source_start=11.98)
-        with self.assertRaises(ValueError):
-            self.model.trim(self.first, source_end=13)
+        for kwargs in ({"source_start": 11.98}, {"source_end": 13},
+                       {"source_start": float("nan")}, {"source_end": float("inf")},
+                       {"source_start": "not-a-number"}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                self.model.trim(self.first, **kwargs)
 
     def test_trim_right_ripples_following_clip_left(self):
         right = self.model.split(self.first, 5)
@@ -76,6 +77,8 @@ class TimelineModelTests(unittest.TestCase):
         before = self.model.export_segments()
         with self.assertRaises(ValueError):
             self.model.set_segments([(0, 2), (11.99, 12)])
+        with self.assertRaises(ValueError):
+            self.model.set_segments([(float("nan"), 2)])
         self.assertEqual(self.model.export_segments(), before)
 
     def test_source_ranges_map_to_all_visible_edited_clips(self):
