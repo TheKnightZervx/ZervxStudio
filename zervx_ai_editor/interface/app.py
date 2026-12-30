@@ -112,15 +112,16 @@ class App(ctk.CTk):
         return self._future is not None
 
     def show(self, title: str) -> None:
-        for name, page in self.pages.items():
-            if name == title:
-                page.grid()
-            else:
-                page.grid_remove()
+        page = self.pages[title]
+        # CTkScrollableFrame renders through its own outer frame/canvas. Raise
+        # that container, not the embedded content frame, so the selected page
+        # actually appears above the other scrollable pages.
+        container = getattr(page, "_parent_frame", page)
+        container.tkraise()
         for name, button in self.nav.items():
             button.configure(fg_color=theme.GOLD if name == title else "transparent",
                               text_color=theme.BACKGROUND if name == title else theme.TEXT)
-        self.safely(self.pages[title].on_show)
+        self.safely(page.on_show)
 
     def status(self, text: str) -> None:
         self.status_label.configure(text=text[:90])
