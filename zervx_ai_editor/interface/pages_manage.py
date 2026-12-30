@@ -3,11 +3,11 @@ import datetime
 import math
 import tkinter as tk
 import webbrowser
-
-import customtkinter as ctk
 from dataclasses import fields
 from pathlib import Path
 from tkinter import filedialog, messagebox
+
+import customtkinter as ctk
 
 from zervx_ai_editor import APP_NAME, __version__
 from zervx_ai_editor.config.settings import ENCODERS, Settings, save_settings
