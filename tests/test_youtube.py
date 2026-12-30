@@ -52,6 +52,7 @@ class YouTubeTests(unittest.TestCase):
             {},
             {"access_token": ""},
             {"access_token": "valid", "expires_at": float("inf")},
+            {"access_token": "valid", "expires_at": 10 ** 1000},
             {"access_token": "valid", "refresh_token": 4},
         )
         for token in invalid_tokens:
