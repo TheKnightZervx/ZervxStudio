@@ -1,5 +1,6 @@
 """YouTube, batch queue, projects, settings and about."""
 import datetime
+import math
 from dataclasses import fields
 from pathlib import Path
 from tkinter import filedialog, messagebox
@@ -9,6 +10,8 @@ from zervx_ai_editor.config.settings import ENCODERS, Settings, save_settings
 from zervx_ai_editor.core.errors import ZervxError
 from zervx_ai_editor.core.pipeline import KINDS, BatchProcessor
 from zervx_ai_editor.interface.base import Page
+from zervx_ai_editor.interface.timeline_model import TimelineModel
+from zervx_ai_editor.video_engine.probe import probe
 from zervx_ai_editor.youtube.client import Upload, YouTubeClient, read_client_file
 from zervx_ai_editor.youtube.tokens import TokenStore
 
@@ -257,27 +260,52 @@ class ProjectsPage(Page):
         from zervx_ai_editor.subtitle_engine.model import Segment
 
         project = self.get()
-        video_path = Path(project["video"])
+        if not isinstance(project, dict):
+            raise ZervxError("This project is damaged: its saved data is not an object.")
+        raw_video = project.get("video")
+        if not isinstance(raw_video, str) or not raw_video.strip():
+            raise ZervxError("This project does not contain a valid video path.")
+        video_path = Path(raw_video)
         if not video_path.is_file():
             raise ZervxError(
                 f"Project media is missing: {video_path}. Locate the original video and reopen it."
             )
+
+        # Validate every saved edit before changing the currently open project.
+        try:
+            info = probe(video_path, self.app.settings.ffmpeg_dir)
+            candidate_timeline = TimelineModel(info.duration)
+            if "timeline_segments" in project:
+                candidate_timeline.set_segments(project["timeline_segments"])
+            raw_subtitles = project.get("subtitles", [])
+            if not isinstance(raw_subtitles, list):
+                raise ValueError("Subtitle data must be a list.")
+            segments = []
+            for item in raw_subtitles:
+                if not isinstance(item, (list, tuple)) or len(item) != 3:
+                    raise ValueError("Each subtitle must contain start, end and text.")
+                start, end, text = item
+                if (isinstance(start, bool) or isinstance(end, bool)
+                        or not isinstance(text, str)):
+                    raise ValueError("Subtitle times must be numbers and text must be a string.")
+                start, end = float(start), float(end)
+                if (not math.isfinite(start) or not math.isfinite(end)
+                        or start < 0 or end <= start or end > info.duration):
+                    raise ValueError("Subtitle times must be finite and inside the video.")
+                segments.append(Segment(start, end, text))
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ZervxError(f"This project's saved data is invalid: {exc}") from exc
+
         self.app.load_video(video_path)
         timeline = self.app.pages["AI Video Editor"].timeline
-        if "timeline_segments" in project:
-            try:
-                timeline.model.set_segments(project["timeline_segments"])
-            except (TypeError, ValueError) as exc:
-                raise ZervxError(f"This project's timeline data is invalid: {exc}") from exc
-            timeline.selected_clip_id = (
-                timeline.model.clips[0].id if timeline.model.clips else None
-            )
-            timeline.marker = 0.0
-            timeline.draw()
-        segments = [Segment(*item) for item in project.get("subtitles", [])]
+        timeline.model.set_segments(candidate_timeline.export_segments())
+        timeline.selected_clip_id = (
+            timeline.model.clips[0].id if timeline.model.clips else None
+        )
+        timeline.marker = 0.0
+        timeline.draw()
         page = self.app.pages["AI Subtitles"]
-        if segments:
-            page.load(segments)
+        page.load(segments)
         self.app.status("Project opened.")
 
     def delete(self):
