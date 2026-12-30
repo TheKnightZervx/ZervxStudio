@@ -79,6 +79,8 @@ class TimelineModelTests(unittest.TestCase):
             self.model.set_segments([(0, 2), (11.99, 12)])
         with self.assertRaises(ValueError):
             self.model.set_segments([(float("nan"), 2)])
+        with self.assertRaises(ValueError):
+            self.model.set_segments([(False, 2)])
         self.assertEqual(self.model.export_segments(), before)
 
     def test_source_ranges_map_to_all_visible_edited_clips(self):
