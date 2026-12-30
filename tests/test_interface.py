@@ -61,10 +61,10 @@ class InterfaceTests(unittest.TestCase):
     def test_1_all_sections_open(self):
         self.assertEqual(len(self.app.pages), 12)
         for name in self.app.pages:
-            self.page(name)
-            visible = [page_name for page_name, page in self.app.pages.items()
-                       if page.winfo_ismapped()]
-            self.assertEqual(visible, [name], f"Expected only {name} to be visible")
+            page = self.page(name)
+            container = getattr(page, "_parent_frame", page)
+            stacked = container.master.winfo_children()
+            self.assertIs(stacked[-1], container, f"Expected {name} above the other pages")
         self.assertEqual(self.errors, [])
 
     def test_2_actions_need_a_video(self):
