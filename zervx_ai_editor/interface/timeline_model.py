@@ -1,8 +1,7 @@
 """Editable, dependency-free timeline clip model.
 
-Times are measured in seconds on the source media. The model deliberately keeps
-source in/out points separate from timeline position so clips can be rearranged
-without changing the original media.
+Source in/out points are kept separately from timeline position. Reordering
+clips closes gaps because the current exporter concatenates source segments.
 """
 from dataclasses import dataclass
 from uuid import uuid4
@@ -40,7 +39,13 @@ class TimelineModel:
         raise KeyError(clip_id)
 
     def _sort(self):
-        self.clips.sort(key=lambda clip: (clip.timeline_start, clip.id))
+        self.clips.sort(key=lambda clip: clip.timeline_start)
+
+    def _reflow(self):
+        position = 0.0
+        for clip in self.clips:
+            clip.timeline_start = position
+            position += clip.duration
 
     def _validate_source_range(self, start, end):
         start, end = float(start), float(end)
@@ -50,15 +55,14 @@ class TimelineModel:
 
     def trim(self, clip_id, source_start=None, source_end=None):
         clip = self._clip(clip_id)
-        start = clip.source_start if source_start is None else source_start
-        end = clip.source_end if source_end is None else source_end
+        old_start, old_end = clip.source_start, clip.source_end
+        start = old_start if source_start is None else source_start
+        end = old_end if source_end is None else source_end
         start, end = self._validate_source_range(start, end)
-        old_end = clip.source_end
         clip.source_start, clip.source_end = start, end
-        # Keep the clip's timeline start stable when trimming its left edge.
-        if source_start is not None:
-            clip.timeline_start += start - clip.source_start if False else 0
+        clip.timeline_start += start - old_start
         self._sort()
+        self._reflow()
         return clip
 
     def split(self, clip_id, source_time):
@@ -71,23 +75,29 @@ class TimelineModel:
         clip.source_end = point
         self.clips.append(right)
         self._sort()
+        self._reflow()
         return right
 
     def move(self, clip_id, timeline_start):
+        """Move a clip to the requested timeline position and close all gaps."""
         clip = self._clip(clip_id)
         position = float(timeline_start)
         if position < 0:
             raise ValueError("A clip cannot start before timeline zero.")
-        clip.timeline_start = position
-        self._sort()
+        ordered = sorted(self.clips, key=lambda item: item.timeline_start)
+        ordered.remove(clip)
+        index = sum(item.timeline_start < position for item in ordered)
+        ordered.insert(index, clip)
+        self.clips = ordered
+        self._reflow()
         return clip
 
     def delete(self, clip_id):
         clip = self._clip(clip_id)
         self.clips.remove(clip)
+        self._reflow()
         return clip
 
     def export_segments(self):
         """Return source ranges in timeline order for the current edit."""
-        return [(clip.source_start, clip.source_end) for clip in sorted(
-            self.clips, key=lambda item: (item.timeline_start, item.id))]
+        return [(clip.source_start, clip.source_end) for clip in self.clips]
