@@ -28,7 +28,13 @@ class TimelineModel:
     """Ordered clips with validated trim, split, move, and delete operations."""
 
     def __init__(self, duration=0.0):
-        self.duration = max(0.0, float(duration))
+        try:
+            duration = float(duration)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Source duration must be a number.") from exc
+        if not math.isfinite(duration):
+            raise ValueError("Source duration must be finite.")
+        self.duration = max(0.0, duration)
         self.clips = []
         self._undo_stack = []
         self._redo_stack = []
@@ -78,7 +84,12 @@ class TimelineModel:
 
     def source_time_at(self, timeline_time):
         """Map an edited-timeline position to source time, or None outside clips."""
-        point = float(timeline_time)
+        try:
+            point = float(timeline_time)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Timeline position must be a number.") from exc
+        if not math.isfinite(point):
+            raise ValueError("Timeline position must be finite.")
         for clip in self.clips:
             if clip.timeline_start <= point < clip.timeline_end:
                 return clip.source_start + point - clip.timeline_start
@@ -86,7 +97,12 @@ class TimelineModel:
 
     def source_range_to_timeline_ranges(self, source_start, source_end):
         """Map a source-time range onto every matching edited timeline clip."""
-        start, end = float(source_start), float(source_end)
+        try:
+            start, end = float(source_start), float(source_end)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Source range values must be numbers.") from exc
+        if not math.isfinite(start) or not math.isfinite(end):
+            raise ValueError("Source range values must be finite.")
         if end <= start:
             return []
         ranges = []
@@ -101,7 +117,12 @@ class TimelineModel:
 
     def source_time_positions(self, source_time):
         """Return edited-timeline positions where a source timestamp is visible."""
-        point = float(source_time)
+        try:
+            point = float(source_time)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Source time must be a number.") from exc
+        if not math.isfinite(point):
+            raise ValueError("Source time must be finite.")
         return [
             clip.timeline_start + point - clip.source_start
             for clip in self.clips
@@ -153,7 +174,12 @@ class TimelineModel:
 
     def split(self, clip_id, source_time):
         clip = self._clip(clip_id)
-        point = float(source_time)
+        try:
+            point = float(source_time)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Split point must be a number.") from exc
+        if not math.isfinite(point):
+            raise ValueError("Split point must be finite.")
         if point - clip.source_start < 0.05 or clip.source_end - point < 0.05:
             raise ValueError("Split point must leave at least 0.05 seconds on each side.")
         self._record_edit()
@@ -168,7 +194,12 @@ class TimelineModel:
     def move(self, clip_id, timeline_start):
         """Move a clip to the requested timeline position and close all gaps."""
         clip = self._clip(clip_id)
-        position = float(timeline_start)
+        try:
+            position = float(timeline_start)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Timeline position must be a number.") from exc
+        if not math.isfinite(position):
+            raise ValueError("Timeline position must be finite.")
         if position < 0:
             raise ValueError("A clip cannot start before timeline zero.")
         ordered = sorted(self.clips, key=lambda item: item.timeline_start)
