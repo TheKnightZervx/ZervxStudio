@@ -5,15 +5,15 @@ A green CI run is necessary, but it is not a production-release approval.
 
 ## Current verified build
 
-- Latest checked commit: `03296f25d726567d3e59580fae98cc93d0bb7925`
-- GitHub Actions run: [Windows CI #248](https://github.com/TheKnightZervx/ZervxStudio/actions/runs/52835098588)
+- Latest checked commit: `9c296ca9e139e38f68af48429149dfaf15af1065`
+- GitHub Actions run: [Windows CI #251](https://github.com/TheKnightZervx/ZervxStudio/actions/runs/52836104350)
 - Python 3.11 tests: passed
 - Python 3.12 tests: passed
 - Speech-recognition integration check: passed
 - Windows portable build: passed
 - Windows installer install/launch/uninstall smoke test: passed
-- All four CI jobs passed: Python 3.11, Python 3.12, speech-recognition integration, and Windows portable build/installer smoke test.
-- Portable and installer artifacts were produced for this run. They are temporary CI artifacts, not a public release.
+- All four CI jobs passed: Python 3.11, Python 3.12, speech-recognition integration, and Windows portable build/installer smoke test. The segment-seek regression test also passed in the Python 3.11 and 3.12 suites.
+- Portable and installer artifacts were produced for this run. They are temporary CI artifacts, not a public release (14-day retention).
 
 ## Product blockers — do not mark release-ready
 
