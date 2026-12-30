@@ -130,6 +130,12 @@ class InterfaceTests(unittest.TestCase):
         projects = self.page("Project Manager")
         self.app.safely(projects.save)
         self.app.safely(projects.open)
+        self.app.store.save_project("unsupported", {
+            "schema_version": 99, "video": str(self.video),
+        })
+        projects.name.set("unsupported")
+        self.app.safely(projects.open)
+        self.assertIn("unsupported version", self.errors.pop().lower())
         settings = self.page("Settings")
         settings.values["quality"].set("23")
         self.app.safely(settings.save)
