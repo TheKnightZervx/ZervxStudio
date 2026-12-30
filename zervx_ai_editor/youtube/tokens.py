@@ -101,7 +101,7 @@ class TokenStore:
         except YouTubeError:
             raise
         except (OSError, UnicodeError, ValueError, TypeError, OverflowError) as exc:
-            raise YouTubeError("Saved sign-in cannot be read. Disconnect and sign in again.") \\
+            raise YouTubeError("Saved sign-in cannot be read. Disconnect and sign in again.") \
                 from exc
 
     def delete(self) -> None:
