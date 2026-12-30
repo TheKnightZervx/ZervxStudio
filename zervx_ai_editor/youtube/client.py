@@ -187,7 +187,7 @@ class YouTubeClient:
 
     def my_videos(self, limit: int = 10) -> list[dict]:
         """Return recent uploads from the connected channel; never downloads media."""
-        if not isinstance(limit, int) or not 1 <= limit <= 50:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
             raise YouTubeError("Video list limit must be between 1 and 50.")
         channels = self._get("channels", part="contentDetails", mine="true").get("items", [])
         if not channels:
