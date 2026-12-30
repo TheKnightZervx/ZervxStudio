@@ -108,6 +108,39 @@ class TimelineModelTests(unittest.TestCase):
         self.assertEqual(self.model.export_segments(), [(5.0, 12.0)])
         self.assertEqual(right.timeline_start, 0.0)
 
+    def test_undo_redo_split(self):
+        right = self.model.split(self.first, 5)
+        self.assertTrue(self.model.can_undo)
+        self.assertTrue(self.model.undo())
+        self.assertEqual(self.model.export_segments(), [(0.0, 12.0)])
+        self.assertFalse(self.model.can_undo)
+        self.assertTrue(self.model.can_redo)
+        self.assertTrue(self.model.redo())
+        self.assertEqual(self.model.export_segments(), [(0.0, 5.0), (5.0, 12.0)])
+        self.assertEqual(self.model.clips[1].id, right.id)
+
+    def test_new_edit_clears_redo_history(self):
+        self.model.split(self.first, 5)
+        self.model.undo()
+        self.model.trim(self.first, source_end=8)
+        self.assertFalse(self.model.can_redo)
+        self.assertFalse(self.model.redo())
+
+    def test_undo_redo_reorder_and_delete(self):
+        right = self.model.split(self.first, 5)
+        self.model.move(right.id, 0)
+        self.assertTrue(self.model.undo())
+        self.assertEqual(self.model.export_segments(), [(0.0, 5.0), (5.0, 12.0)])
+        self.assertTrue(self.model.redo())
+        self.assertEqual(self.model.export_segments(), [(5.0, 12.0), (0.0, 5.0)])
+        self.model.delete(right.id)
+        self.assertTrue(self.model.undo())
+        self.assertEqual(self.model.export_segments(), [(5.0, 12.0), (0.0, 5.0)])
+
+    def test_undo_without_history_is_noop(self):
+        self.assertFalse(self.model.undo())
+        self.assertFalse(self.model.redo())
+
     def test_unknown_clip_is_rejected(self):
         with self.assertRaises(KeyError):
             self.model.delete("missing")
