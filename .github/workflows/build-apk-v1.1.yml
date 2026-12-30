@@ -59,8 +59,9 @@ jobs:
           mkdir -p "$PROJECT_DIR/app/src/main/java/ai/zervx"
           cp "$GITHUB_WORKSPACE/mobile-gamelab/GameLabActivity.kt" "$PROJECT_DIR/app/src/main/java/ai/zervx/GameLabActivity.kt"
           python3 - <<'PY'
+          import os
           import xml.etree.ElementTree as ET
-          manifest = "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          manifest = os.path.join(os.environ["PROJECT_DIR"], "app/src/main/AndroidManifest.xml")
           ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
           ns = "{http://schemas.android.com/apk/res/android}"
           tree = ET.parse(manifest)
