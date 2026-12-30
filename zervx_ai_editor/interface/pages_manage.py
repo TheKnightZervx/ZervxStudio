@@ -237,7 +237,13 @@ class ProjectsPage(Page):
         if old and old["video"] != str(info.path) and not messagebox.askyesno(
                 APP_NAME, f"Replace the project '{name}'? It belongs to another video."):
             return
-        self.app.store.save_project(name, {"video": str(info.path), "subtitles": subtitles})
+        timeline = self.app.pages["AI Video Editor"].timeline
+        self.app.store.save_project(name, {
+            "schema_version": 2,
+            "video": str(info.path),
+            "subtitles": subtitles,
+            "timeline_segments": timeline.model.export_segments(),
+        })
         self.name.set(name)
         self.on_show()
 
@@ -251,7 +257,23 @@ class ProjectsPage(Page):
         from zervx_ai_editor.subtitle_engine.model import Segment
 
         project = self.get()
-        self.app.load_video(project["video"])
+        video_path = Path(project["video"])
+        if not video_path.is_file():
+            raise ZervxError(
+                f"Project media is missing: {video_path}. Locate the original video and reopen it."
+            )
+        self.app.load_video(video_path)
+        timeline = self.app.pages["AI Video Editor"].timeline
+        if "timeline_segments" in project:
+            try:
+                timeline.model.set_segments(project["timeline_segments"])
+            except (TypeError, ValueError) as exc:
+                raise ZervxError(f"This project's timeline data is invalid: {exc}") from exc
+            timeline.selected_clip_id = (
+                timeline.model.clips[0].id if timeline.model.clips else None
+            )
+            timeline.marker = 0.0
+            timeline.draw()
         segments = [Segment(*item) for item in project.get("subtitles", [])]
         page = self.app.pages["AI Subtitles"]
         if segments:
