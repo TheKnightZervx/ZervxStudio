@@ -1,10 +1,11 @@
-name: Windows checks
+name: Windows CI
 
 on:
   push:
-    branches: [main, feature/zervx-editor-workspace]
+    branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -52,3 +53,23 @@ jobs:
         env:
           ZERVX_SPEECH_TEST: "1"
         run: python -m unittest tests.test_speech_real -v
+
+  windows-portable-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build portable application
+        shell: pwsh
+        run: .\\tools\\build_windows.ps1
+      - name: Create test archive
+        shell: pwsh
+        run: Compress-Archive -Path dist/ZervxAiEditor -DestinationPath dist/ZervxAiEditor-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZervxAiEditor-Windows-x64
+          path: dist/ZervxAiEditor-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
