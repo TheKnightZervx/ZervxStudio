@@ -157,6 +157,24 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(youtube.video_choice.get(), "Load channel videos first")
         self.assertEqual(youtube.video_id.get(), "")
         settings = self.page("Settings")
+        # Switching accounts must require confirmation and clear stale channel UI
+        # only after the user approves the disconnect.
+        token_path = self.app.paths.root / "youtube_token.bin"
+        token_path.write_bytes(b"test encrypted token")
+        youtube.show_videos([
+            {"video_id": "old_account_video", "title": "Old account", "published_at": "2026-12-30"},
+        ])
+        with mock.patch("zervx_ai_editor.interface.pages_manage.messagebox.askyesno", return_value=False):
+            settings.change_youtube_account()
+        self.assertTrue(token_path.exists(), "Cancel must preserve the connected account")
+        self.assertEqual(youtube.video_id.get(), "old_account_video")
+        with mock.patch("zervx_ai_editor.interface.pages_manage.messagebox.askyesno", return_value=True):
+            settings.change_youtube_account()
+        self.assertFalse(token_path.exists(), "Confirmed account switch must delete saved credentials")
+        self.assertEqual(youtube.video_id.get(), "")
+        self.assertEqual(youtube.title_text.get(), "")
+        self.assertEqual(youtube.video_items, {})
+        self.assertIn("Disconnected", youtube.info.cget("text"))
         settings.values["quality"].set("23")
         self.app.safely(settings.save)
         self.assertEqual(self.app.settings.quality, 23)
