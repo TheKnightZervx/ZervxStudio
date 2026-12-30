@@ -13,6 +13,7 @@ from zervx_ai_editor import APP_NAME, __version__
 from zervx_ai_editor.config.settings import ENCODERS, Settings, save_settings
 from zervx_ai_editor.core.errors import ZervxError
 from zervx_ai_editor.core.pipeline import KINDS, BatchProcessor
+from zervx_ai_editor.interface import theme
 from zervx_ai_editor.interface.base import Page
 from zervx_ai_editor.interface.timeline_model import TimelineModel
 from zervx_ai_editor.video_engine.probe import probe
@@ -114,11 +115,35 @@ class YouTubePage(Page):
                          self.show_videos)
 
     def show_videos(self, videos):
-        self.videos_info.configure(text="\n".join(
+        self.videos_info.configure(text="\\n".join(
             f"{item['title']}  •  {item['video_id']}  •  {item['published_at']}"
             for item in videos) or "No public or accessible uploads were returned.")
+        self.video_items = {
+            f"{item['title']} — {item['video_id']}": item for item in videos
+        }
+        choices = list(self.video_items) or ["No videos available"]
+        self.video_menu.configure(values=choices)
+        self.video_choice.set(choices[0])
         if videos:
-            self.video_id.set(videos[0]["video_id"])
+            self.select_video()
+
+    def select_video(self):
+        item = self.video_items.get(self.video_choice.get())
+        if not item:
+            raise ZervxError("Load your channel videos first, then choose a video.")
+        self.video_id.set(item["video_id"])
+        self.title_text.set(item["title"])
+
+    def import_selected_source(self):
+        self.select_video()
+        path = filedialog.askopenfilename(filetypes=[
+            ("Video", "*.mp4 *.mkv *.mov *.avi *.webm"), ("All files", "*.*")])
+        if not path:
+            return
+        video_id = self.video_id.get()
+        self.app.load_video(path)
+        self.app.show("AI Video Editor")
+        self.app.status(f"Local source loaded for YouTube video {video_id}; edit and export it.")
 
     def open_video(self):
         video_id = self.video_id.get().strip()
