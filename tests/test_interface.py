@@ -180,6 +180,12 @@ class InterfaceTests(unittest.TestCase):
         settings.values["quality"].set("23")
         self.app.safely(settings.save)
         self.assertEqual(self.app.settings.quality, 23)
+        with mock.patch(
+                "zervx_ai_editor.interface.pages_manage.filedialog.askdirectory",
+                return_value=str(self.root)) as choose_folder:
+            settings.browse_folder("ffmpeg_dir")
+        self.assertEqual(settings.values["ffmpeg_dir"].get(), str(self.root))
+        choose_folder.assert_called_once()
         batch = self.page("Batch Processing")
         batch.batch().add("remove_pauses", [self.video])
         self.app.safely(batch.start)
