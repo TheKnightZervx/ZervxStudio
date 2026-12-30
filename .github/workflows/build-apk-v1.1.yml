@@ -52,6 +52,43 @@ jobs:
           echo "gradle_version=$GRADLE_VERSION" >> "$GITHUB_OUTPUT"
           echo "Gradle version: $GRADLE_VERSION"
 
+      - name: Add ZERVX GameLab mobile security workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$PROJECT_DIR/app/src/main/java/ai/zervx"
+          cp "$GITHUB_WORKSPACE/mobile-gamelab/GameLabActivity.kt" "$PROJECT_DIR/app/src/main/java/ai/zervx/GameLabActivity.kt"
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          manifest = "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          ns = "{http://schemas.android.com/apk/res/android}"
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          app = root.find("application")
+          if app is None:
+              raise SystemExit("AndroidManifest.xml has no application element")
+          names = {node.get(ns + "name") for node in app}
+          if "ai.zervx.GameLabActivity" not in names:
+              ET.SubElement(app, "activity", {
+                  ns + "name": "ai.zervx.GameLabActivity",
+                  ns + "exported": "false",
+                  ns + "label": "ZERVX GameLab"
+              })
+          if "ai.zervx.GameLabLauncher" not in names:
+              alias = ET.SubElement(app, "activity-alias", {
+                  ns + "name": "ai.zervx.GameLabLauncher",
+                  ns + "targetActivity": "ai.zervx.GameLabActivity",
+                  ns + "exported": "true",
+                  ns + "label": "ZERVX GameLab"
+              })
+              intent = ET.SubElement(alias, "intent-filter")
+              ET.SubElement(intent, "action", {ns + "name": "android.intent.action.MAIN"})
+              ET.SubElement(intent, "category", {ns + "name": "android.intent.category.LAUNCHER"})
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          print("Registered ZERVX GameLab as a second launcher icon.")
+          PY
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
