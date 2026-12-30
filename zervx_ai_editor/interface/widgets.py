@@ -7,6 +7,7 @@ from pathlib import Path
 import customtkinter as ctk
 from PIL import Image
 
+from zervx_ai_editor.core.jobs import JobControl
 from zervx_ai_editor.interface import theme
 from zervx_ai_editor.interface.timeline_model import TimelineModel
 from zervx_ai_editor.thumbnail_engine.thumbnails import extract_frame
@@ -20,6 +21,7 @@ class Preview(ctk.CTkFrame):
         self.app, self.size, self.image = app, size, None
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="zervx-preview")
         self._pending = None
+        self._pending_control = None
         self._poll_after_id = None
         self._closed = False
         self._request_id = 0
@@ -43,10 +45,17 @@ class Preview(ctk.CTkFrame):
         folder = self.app.ffmpeg_dir
         self._request_id += 1
         request_id = self._request_id
+        if self._pending_control is not None:
+            self._pending_control.cancel()
+        if self._pending is not None:
+            self._pending.cancel()
+        control = JobControl()
+        self._pending_control = control
 
         def load():
             with tempfile.TemporaryDirectory() as temp:
-                frame = extract_frame(video, time, Path(temp) / "f.png", ffmpeg_dir=folder)
+                frame = extract_frame(video, time, Path(temp) / "f.png", ffmpeg_dir=folder,
+                                      control=control)
                 with Image.open(frame) as source:
                     source.thumbnail(self.size)
                     return source.convert("RGB")
@@ -68,6 +77,9 @@ class Preview(ctk.CTkFrame):
                     self.close()
                 return
             if future.cancelled() or future.exception():
+                if self._pending is future:
+                    self._pending = None
+                    self._pending_control = None
                 if not self._closed:
                     try:
                         self.label.configure(image=None, text="Preview not available")
@@ -75,6 +87,9 @@ class Preview(ctk.CTkFrame):
                         self.close()
                 return
             picture = future.result()
+            if self._pending is future:
+                self._pending = None
+                self._pending_control = None
             if self._closed:
                 return
             try:
@@ -98,6 +113,8 @@ class Preview(ctk.CTkFrame):
             except tk.TclError:
                 pass
             self._poll_after_id = None
+        if self._pending_control is not None:
+            self._pending_control.cancel()
         if self._pending is not None:
             self._pending.cancel()
         # Do not leave a decoder thread alive after Tk widgets are destroyed.
