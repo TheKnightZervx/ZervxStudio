@@ -59,10 +59,14 @@ class TimelineModel:
         start = old_start if source_start is None else source_start
         end = old_end if source_end is None else source_end
         start, end = self._validate_source_range(start, end)
+        old_timeline_end = clip.timeline_end
         clip.source_start, clip.source_end = start, end
         clip.timeline_start += start - old_start
+        delta = clip.timeline_end - old_timeline_end
+        for other in self.clips:
+            if other.id != clip.id and other.timeline_start >= old_timeline_end:
+                other.timeline_start += delta
         self._sort()
-        self._reflow()
         return clip
 
     def split(self, clip_id, source_time):
