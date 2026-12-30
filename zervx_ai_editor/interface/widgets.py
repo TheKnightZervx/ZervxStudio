@@ -1,9 +1,13 @@
 """Video preview and editing timeline."""
+import queue
 import tempfile
+import threading
+import time
 import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import cv2
 import customtkinter as ctk
 from PIL import Image
 
@@ -25,6 +29,9 @@ class Preview(ctk.CTkFrame):
         self._poll_after_id = None
         self._closed = False
         self._request_id = 0
+        self._play_stop = None
+        self._play_thread = None
+        self._play_queue = None
         self.label = ctk.CTkLabel(self, text="No picture yet", width=size[0], height=size[1],
                                   text_color=theme.MUTED)
         self.label.pack(padx=8, pady=8)
@@ -42,6 +49,7 @@ class Preview(ctk.CTkFrame):
     def show_frame(self, video, time: float) -> None:
         if self._closed:
             return
+        self.stop_playback()
         folder = self.app.ffmpeg_dir
         self._request_id += 1
         request_id = self._request_id
@@ -107,12 +115,105 @@ class Preview(ctk.CTkFrame):
 
         poll()
 
+    def play_file(self, video, start_time: float = 0.0) -> None:
+        """Play decoded video frames in the preview without blocking Tk's UI thread."""
+        if self._closed:
+            return
+        self.stop_playback()
+        stop = threading.Event()
+        frames = queue.Queue(maxsize=1)
+        self._play_stop, self._play_queue = stop, frames
+
+        def decode():
+            capture = cv2.VideoCapture(str(video))
+            try:
+                if not capture.isOpened():
+                    raise RuntimeError("OpenCV could not open this video.")
+                fps = capture.get(cv2.CAP_PROP_FPS)
+                interval = 1.0 / fps if 1.0 <= fps <= 240.0 else 1.0 / 25.0
+                capture.set(cv2.CAP_PROP_POS_MSEC, max(0.0, float(start_time)) * 1000.0)
+                while not stop.is_set():
+                    started = time.monotonic()
+                    ok, frame = capture.read()
+                    if not ok:
+                        break
+                    frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                    picture = Image.fromarray(frame)
+                    picture.thumbnail(self.size)
+                    try:
+                        frames.get_nowait()
+                    except queue.Empty:
+                        pass
+                    try:
+                        frames.put_nowait(picture)
+                    except queue.Full:
+                        pass
+                    stop.wait(max(0.0, interval - (time.monotonic() - started)))
+            except Exception as exc:
+                try:
+                    frames.put_nowait(exc)
+                except queue.Full:
+                    pass
+            finally:
+                capture.release()
+                try:
+                    frames.put_nowait(None)
+                except queue.Full:
+                    pass
+
+        self._play_thread = threading.Thread(
+            target=decode, name="zervx-video-playback", daemon=True)
+        self._play_thread.start()
+        self._poll_playback()
+
+    def _poll_playback(self) -> None:
+        if self._closed or self._play_queue is None:
+            return
+        try:
+            frame = self._play_queue.get_nowait()
+        except queue.Empty:
+            frame = ...
+        if frame is None:
+            self._play_queue = None
+            self._play_stop = None
+            self._play_thread = None
+            return
+        if isinstance(frame, Exception):
+            self.label.configure(image=None, text="Playback unavailable: " + str(frame))
+            self.stop_playback()
+            return
+        if frame is not ...:
+            self.image = ctk.CTkImage(light_image=frame, dark_image=frame, size=frame.size)
+            self.label.configure(image=self.image, text="")
+        try:
+            self._play_poll_id = self.after(15, self._poll_playback)
+        except tk.TclError:
+            self.stop_playback()
+
+    def stop_playback(self) -> None:
+        """Stop the decoder and cancel its UI polling callback."""
+        stop = self._play_stop
+        if stop is not None:
+            stop.set()
+        poll_id = getattr(self, "_play_poll_id", None)
+        if poll_id is not None:
+            try:
+                self.after_cancel(poll_id)
+            except tk.TclError:
+                pass
+            self._play_poll_id = None
+        thread = self._play_thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=2.0)
+        self._play_stop = self._play_queue = self._play_thread = None
+
     def close(self) -> None:
         """Stop accepting preview work and prevent callbacks touching destroyed widgets."""
         if self._closed:
             return
         self._closed = True
         self._request_id += 1
+        self.stop_playback()
         if self._poll_after_id is not None:
             try:
                 self.after_cancel(self._poll_after_id)
