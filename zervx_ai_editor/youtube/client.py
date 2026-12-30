@@ -152,7 +152,7 @@ class YouTubeClient:
             open_browser(AUTH_URL + "?" + urllib.parse.urlencode({
                 "client_id": self.client_id, "redirect_uri": redirect, "response_type": "code",
                 "scope": SCOPES, "state": state, "code_challenge": challenge,
-                "code_challenge_method": "S256", "access_type": "offline", "prompt": "consent"}))
+                "code_challenge_method": "S256", "access_type": "offline", "prompt": "consent select_account"}))
             deadline = time.monotonic() + timeout
             while not answer and time.monotonic() < deadline:
                 if control:
