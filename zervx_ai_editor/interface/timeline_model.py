@@ -45,6 +45,30 @@ class TimelineModel:
                 return clip.source_start + point - clip.timeline_start
         return None
 
+    def source_range_to_timeline_ranges(self, source_start, source_end):
+        """Map a source-time range onto every matching edited timeline clip."""
+        start, end = float(source_start), float(source_end)
+        if end <= start:
+            return []
+        ranges = []
+        for clip in self.clips:
+            overlap_start = max(start, clip.source_start)
+            overlap_end = min(end, clip.source_end)
+            if overlap_end > overlap_start:
+                timeline_start = clip.timeline_start + overlap_start - clip.source_start
+                timeline_end = clip.timeline_start + overlap_end - clip.source_start
+                ranges.append((timeline_start, timeline_end))
+        return ranges
+
+    def source_time_positions(self, source_time):
+        """Return edited-timeline positions where a source timestamp is visible."""
+        point = float(source_time)
+        return [
+            clip.timeline_start + point - clip.source_start
+            for clip in self.clips
+            if clip.source_start <= point < clip.source_end
+        ]
+
     def _clip(self, clip_id):
         for clip in self.clips:
             if clip.id == clip_id:
