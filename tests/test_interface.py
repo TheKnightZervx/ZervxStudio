@@ -152,6 +152,10 @@ class InterfaceTests(unittest.TestCase):
                 return_value=str(self.video)):
             youtube.import_selected_source()
         self.assertEqual(self.app.video.path, self.video)
+        self.assertIn("\n", youtube.videos_info.cget("text"))
+        youtube.disconnect()
+        self.assertEqual(youtube.video_choice.get(), "Load channel videos first")
+        self.assertEqual(youtube.video_id.get(), "")
         settings = self.page("Settings")
         settings.values["quality"].set("23")
         self.app.safely(settings.save)

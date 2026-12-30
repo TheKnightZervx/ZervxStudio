@@ -115,7 +115,7 @@ class YouTubePage(Page):
                          self.show_videos)
 
     def show_videos(self, videos):
-        self.videos_info.configure(text="\\n".join(
+        self.videos_info.configure(text="\n".join(
             f"{item['title']}  •  {item['video_id']}  •  {item['published_at']}"
             for item in videos) or "No public or accessible uploads were returned.")
         self.video_items = {
@@ -153,6 +153,12 @@ class YouTubePage(Page):
 
     def disconnect(self):
         TokenStore(self.app.paths.root / "youtube_token.bin").delete()
+        self.video_items.clear()
+        self.video_menu.configure(values=["Load channel videos first"])
+        self.video_choice.set("Load channel videos first")
+        self.video_id.set("")
+        self.title_text.set("")
+        self.videos_info.configure(text="Your recent channel videos will appear here.")
         self.info.configure(text="Disconnected. The saved sign-in was deleted.")
 
     def data(self):
