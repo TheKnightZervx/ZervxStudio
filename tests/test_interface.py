@@ -62,6 +62,9 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(len(self.app.pages), 12)
         for name in self.app.pages:
             self.page(name)
+            visible = [page_name for page_name, page in self.app.pages.items()
+                       if page.winfo_ismapped()]
+            self.assertEqual(visible, [name], f"Expected only {name} to be visible")
         self.assertEqual(self.errors, [])
 
     def test_2_actions_need_a_video(self):
