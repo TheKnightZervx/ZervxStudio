@@ -63,8 +63,8 @@ $uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList $uninstal
 if ($uninstallProcess.ExitCode -ne 0) {
     throw "Silent uninstall test failed with exit code $($uninstallProcess.ExitCode)"
 }
-# Wait for the tested process to release its image handle, and only stop a
-# remaining process whose executable path belongs to this isolated test install.
+# Wait for the tested process to release its image handle. Any remaining app
+# process on this isolated CI runner belongs to this installer smoke test.
 $deadline = (Get-Date).AddSeconds(10)
 do {
     $runningApp = Get-Process -Name "ZervxAiEditor" -ErrorAction SilentlyContinue
