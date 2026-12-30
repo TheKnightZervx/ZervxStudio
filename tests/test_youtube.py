@@ -181,7 +181,8 @@ class YouTubeTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "Windows DPAPI")
     def test_real_dpapi_encrypts(self):
         store = TokenStore(self.root / "real.bin")
-        store.save({"refresh_token": "very-secret"})
+        store.save({"access_token": "test-access", "refresh_token": "very-secret",
+                    "expires_at": 9e12})
         self.assertNotIn(b"very-secret", store.path.read_bytes())
         self.assertEqual(store.load()["refresh_token"], "very-secret")
 
