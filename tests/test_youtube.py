@@ -170,6 +170,8 @@ class YouTubeTests(unittest.TestCase):
 
         def browser(url):
             query = dict(urllib.parse.parse_qsl(urllib.parse.urlparse(url).query))
+            self.assertEqual(query["prompt"], "consent select_account")
+            self.assertEqual(query["access_type"], "offline")
             back = query["redirect_uri"] + "?code=c&state=" + query["state"]
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             threading.Thread(target=lambda: opener.open(back).read()).start()
