@@ -1,4 +1,4 @@
-"""Shared building blocks for pages."""
+""""Shared building blocks for pages."""
 import tkinter as tk
 
 import customtkinter as ctk
@@ -46,8 +46,8 @@ class Page(ctk.CTkScrollableFrame):
     def button(self, parent, text, command, danger=False):
         button = ctk.CTkButton(parent, text=text, command=lambda: self.app.safely(command),
                                fg_color=theme.DANGER if danger else theme.GOLD,
-                               hover_color=theme.GOLD_HOVER,
-                               text_color=theme.BACKGROUND if not danger else theme.TEXT,
+                               hover_color="#A93636" if danger else theme.GOLD_HOVER,
+                               text_color=theme.TEXT if danger else theme.BACKGROUND,
                                corner_radius=8, height=34)
         button.pack(side="left", padx=4)
         return button
@@ -63,18 +63,20 @@ class Page(ctk.CTkScrollableFrame):
         variable = tk.StringVar(value=str(default) if default is not None else values[0])
         ctk.CTkLabel(parent, text=label, text_color=theme.TEXT).pack(side="left", padx=(6, 2))
         ctk.CTkOptionMenu(parent, values=values, variable=variable, width=130,
-                          fg_color=theme.BORDER, button_color=theme.GOLD, button_hover_color=theme.GOLD_HOVER,\n                          text_color=theme.TEXT, dropdown_fg_color=theme.CARD).pack(side="left",
-                                                                                 padx=2)
+                          fg_color=theme.BORDER, button_color=theme.GOLD,
+                          button_hover_color=theme.GOLD_HOVER, text_color=theme.TEXT,
+                          dropdown_fg_color=theme.CARD).pack(side="left", padx=2)
         return variable
 
     def check(self, parent, label, default=False):
         variable = tk.BooleanVar(value=default)
         ctk.CTkCheckBox(parent, text=label, variable=variable,
-                        fg_color=theme.GOLD, hover_color=theme.GOLD_HOVER,\n                        text_color=theme.BACKGROUND).pack(side="left", padx=8)
+                        fg_color=theme.GOLD, hover_color=theme.GOLD_HOVER,
+                        text_color=theme.TEXT).pack(side="left", padx=8)
         return variable
 
     def textbox(self, parent, height=160):
-        box = ctk.CTkTextbox(parent, height=height, fg_color=theme.BACKGROUND, wrap="word")
+        box = ctk.CTkTextbox(self, height=height, fg_color=theme.BACKGROUND, wrap="word")
         box.pack(fill="x", padx=12, pady=6)
         return box
 
