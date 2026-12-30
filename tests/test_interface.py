@@ -136,6 +136,17 @@ class InterfaceTests(unittest.TestCase):
         projects.name.set("unsupported")
         self.app.safely(projects.open)
         self.assertIn("unsupported version", self.errors.pop().lower())
+        youtube = self.page("YouTube Studio")
+        youtube.show_videos([
+            {"video_id": "first_123", "title": "First upload", "published_at": "2026-12-30"},
+            {"video_id": "second_456", "title": "Second upload", "published_at": "2026-12-29"},
+        ])
+        self.assertEqual(youtube.video_id.get(), "first_123")
+        self.assertEqual(youtube.title_text.get(), "First upload")
+        youtube.video_choice.set("Second upload — second_456")
+        youtube.select_video()
+        self.assertEqual(youtube.video_id.get(), "second_456")
+        self.assertEqual(youtube.title_text.get(), "Second upload")
         settings = self.page("Settings")
         settings.values["quality"].set("23")
         self.app.safely(settings.save)
