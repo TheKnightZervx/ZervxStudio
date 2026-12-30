@@ -40,8 +40,12 @@ class App(ctk.CTk):
         self._progress, self.video, self.transcript = 0.0, None, []
 
         self.title(APP_NAME)
-        self.geometry("1360x860")
-        self.minsize(1080, 700)
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        window_width = min(1360, max(960, screen_width - 80))
+        window_height = min(860, max(620, screen_height - 120))
+        self.geometry(f"{window_width}x{window_height}")
+        self.minsize(min(1080, window_width), min(700, window_height))
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
@@ -70,7 +74,7 @@ class App(ctk.CTk):
         self.status_label = ctk.CTkLabel(bar, text="Ready", text_color=theme.MUTED, width=330,
                                          anchor="w")
         self.status_label.pack(side="left", padx=12, pady=6)
-        self.progress = ctk.CTkProgressBar(bar, progress_color=theme.PURPLE)
+        self.progress = ctk.CTkProgressBar(bar, progress_color=theme.GOLD)
         self.progress.pack(side="left", fill="x", expand=True, padx=8)
         self.progress.set(0)
         self.cancel_button = ctk.CTkButton(bar, text="Cancel", width=80, state="disabled",
