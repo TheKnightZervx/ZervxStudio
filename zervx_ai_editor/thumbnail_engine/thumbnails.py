@@ -63,9 +63,11 @@ def best_frames(video, count: int = 3, *, ffmpeg_dir="", control: JobControl | N
     return chosen
 
 
-def extract_frame(video, time: float, output, *, ffmpeg_dir="") -> Path:
+def extract_frame(video, time: float, output, *, ffmpeg_dir="",
+                  control: JobControl | None = None) -> Path:
     run_ffmpeg(["-y", "-ss", f"{time:.3f}", "-i", Path(video).resolve(), "-frames:v", "1",
-                "-update", "1", Path(output).resolve()], ffmpeg_dir=ffmpeg_dir)
+                "-update", "1", Path(output).resolve()], ffmpeg_dir=ffmpeg_dir,
+               control=control)
     if not Path(output).is_file() or not Path(output).stat().st_size:
         raise MediaError(f"No picture at {time:.1f}s.")
     return Path(output)
