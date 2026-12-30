@@ -7,6 +7,7 @@ from tests.media import make_video
 from zervx_ai_editor.core.errors import CancelledError, MediaError
 from zervx_ai_editor.core.jobs import JobControl
 from zervx_ai_editor.video_engine.editor import export_segments
+from zervx_ai_editor.video_engine.ffmpeg import run_ffmpeg
 from zervx_ai_editor.video_engine.probe import probe
 
 
@@ -21,6 +22,13 @@ class VideoEngineTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.temp.cleanup()
+
+    def test_ffmpeg_start_failure_is_explained(self):
+        with patch("zervx_ai_editor.video_engine.ffmpeg.find_tool", return_value="ffmpeg.exe"):
+            with patch("zervx_ai_editor.video_engine.ffmpeg.subprocess.Popen",
+                       side_effect=OSError("permission denied")):
+                with self.assertRaisesRegex(MediaError, "Could not start FFmpeg"):
+                    run_ffmpeg(["-version"])
 
     def test_probe(self):
         info = probe(self.video)
