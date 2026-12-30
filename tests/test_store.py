@@ -58,10 +58,15 @@ class StoreTests(unittest.TestCase):
     def test_job_status_validation_and_interruption_recovery(self):
         job_id = self.store.add_job("transcribe", "clip.mp4")
         self.store.set_status(job_id, "running")
+        upload_id = self.store.add_upload({"path": "clip.mp4", "title": "Test"})
+        self.store.set_upload(upload_id, "uploading")
         self.assertEqual(self.store.mark_interrupted(), 1)
         self.assertEqual(self.store.job(job_id)["status"], "interrupted")
+        self.assertEqual(self.store.uploads()[0]["status"], "interrupted")
         with self.assertRaises(ValueError):
             self.store.set_status(job_id, "unknown")
+        with self.assertRaises(ValueError):
+            self.store.set_upload(upload_id, "unknown")
 
 
 if __name__ == "__main__":
