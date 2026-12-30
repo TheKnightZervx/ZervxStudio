@@ -128,7 +128,7 @@ class VideoEditor(Page):
             return scenes, silences, moments
 
         def done(result):
-            self.timeline.set_data(info.duration, *result)
+            self.timeline.set_analysis_data(*result)
             self.position.configure(
                 text=f"{len(result[0])} scenes, {len(result[1])} silent parts, "
                      f"{len(result[2])} highlights.")
