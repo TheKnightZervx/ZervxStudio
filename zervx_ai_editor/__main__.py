@@ -1,6 +1,7 @@
 """Developer command line, to try the engines on real videos before the interface exists."""
 import argparse
 import sys
+from pathlib import Path
 
 from zervx_ai_editor import APP_NAME, __version__
 from zervx_ai_editor.core.errors import ZervxError
@@ -41,6 +42,8 @@ def main(argv=None) -> int:
         else:
             if not args.output:
                 parser.error("remove-pauses needs an output file")
+            if Path(args.output).exists():
+                parser.error("the output file already exists; choose a new name")
             show = JobControl(lambda f: print(f"\r{f:4.0%}", end="", flush=True))
             print("\nSaved:", remove_pauses(args.video, args.output, control=show))
     except ZervxError as exc:

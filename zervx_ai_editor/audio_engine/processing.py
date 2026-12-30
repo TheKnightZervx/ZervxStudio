@@ -1,4 +1,4 @@
-"""Clean, level and mix audio with FFmpeg. Video is copied untouched, keeping sync."""
+"""Clean, level and mix audio with FFmpeg. Video is copied when the output allows it."""
 import json
 import os
 import re
@@ -7,8 +7,13 @@ from pathlib import Path
 
 from zervx_ai_editor.core.errors import MediaError
 from zervx_ai_editor.core.jobs import JobControl
+from zervx_ai_editor.video_engine.encoders import video_args
 from zervx_ai_editor.video_engine.ffmpeg import partial_path, run_ffmpeg
 from zervx_ai_editor.video_engine.probe import MediaInfo, probe
+
+
+# Video that can be copied into MP4; anything else is re-encoded to H.264.
+MP4_VIDEO = ("h264", "hevc", "mpeg4", "av1", "vp9")
 
 
 @dataclass(frozen=True)
@@ -35,7 +40,11 @@ def _prepare(source, output, ffmpeg_dir) -> tuple[MediaInfo, Path]:
 def _write(args, output, info, ffmpeg_dir, control):
     temp = partial_path(output)
     try:
-        run_ffmpeg(["-y", *args, "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+        picture = ["-c:v", "copy"]
+        if output.suffix.lower() == ".mp4" and info.video_codec not in MP4_VIDEO:
+            picture = [*video_args("auto", 20, ffmpeg_dir),
+                       "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2"]
+        run_ffmpeg(["-y", *args, *picture, "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
                     "-t", f"{info.duration:.3f}", temp],
                    ffmpeg_dir=ffmpeg_dir, duration=info.duration, control=control)
         os.replace(temp, output)

@@ -67,7 +67,7 @@ class YouTubePage(Page):
         client = self.client()
 
         def work(control):
-            client.connect()
+            client.connect(control=control)
             return client.channel()
 
         self.app.run_job("Waiting for Google sign-in", work, self.show_channel)
@@ -172,6 +172,7 @@ class BatchPage(Page):
         card = self.card("Add videos")
         row = self.row(card)
         self.kind = self.option(row, "Task", list(KINDS.values()))
+        self.download = self.check(row, "Allow speech model download", False)
         self.button(row, "Choose videos", self.add)
         row = self.row(card)
         self.button(row, "Start queue", self.start)
@@ -188,7 +189,7 @@ class BatchPage(Page):
         paths = filedialog.askopenfilenames(filetypes=[("Video", "*.mp4 *.mkv *.mov *.avi *.webm")])
         if paths:
             kind = next(k for k, label in KINDS.items() if label == self.kind.get())
-            self.batch().add(kind, paths)
+            self.batch().add(kind, paths, {"allow_download": self.download.get()})
             self.on_show()
 
     def retry(self):
@@ -230,7 +231,12 @@ class ProjectsPage(Page):
     def save(self):
         info = self.app.need_video()
         name = self.name.get().strip() or info.path.stem
-        subtitles = [[s.start, s.end, s.text] for s in self.app.transcript]
+        subtitles = [[s.start, s.end, s.text]
+                     for s in self.app.pages["AI Subtitles"].current()]
+        old = self.app.store.projects().get(name)
+        if old and old["video"] != str(info.path) and not messagebox.askyesno(
+                APP_NAME, f"Replace the project '{name}'? It belongs to another video."):
+            return
         self.app.store.save_project(name, {"video": str(info.path), "subtitles": subtitles})
         self.name.set(name)
         self.on_show()

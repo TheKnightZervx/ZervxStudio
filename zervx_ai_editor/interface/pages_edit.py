@@ -162,6 +162,12 @@ class Shorts(Page):
                    "layout": self.layout_name.get(), "remove_silence": self.pauses.get(),
                    "captions": self.captions.get(), "hook": self.hook.get(),
                    "allow_download": self.download.get()}
+        subtitles = self.app.pages["AI Subtitles"]
+        options["language"] = speech.LANGUAGES[subtitles.language.get()]
+        options["model"] = subtitles.model.get()
+        if options["captions"]:
+            options["transcript"] = subtitles.current()
+            options["style_object"] = subtitles.chosen_style()
 
         def done(paths):
             self.results.configure(text="\n".join(p.name for p in paths) or
@@ -208,8 +214,15 @@ class Subtitles(Page):
         edited = parse_srt(self.editor.get("1.0", "end"))
         if not edited:
             raise ZervxError("There are no subtitles yet.")
-        known = {(round(s.start, 2), s.text): s for s in self.app.transcript}
-        return [known.get((round(s.start, 2), s.text), s) for s in edited]
+        def key(s):
+            return round(s.start, 2), round(s.end, 2), s.text
+
+        known = {key(s): s for s in self.app.transcript}
+        return [known.get(key(s), s) for s in edited]
+
+    def current(self):
+        """What the editor shows now, including edits; empty if there is nothing."""
+        return self.segments() if self.editor.get("1.0", "end").strip() else []
 
     def load(self, segments):
         self.app.transcript = segments

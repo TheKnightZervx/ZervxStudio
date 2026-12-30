@@ -68,13 +68,16 @@ def run_task(kind: str, source, options: dict, settings: Settings,
         return outputs
     if kind == "shorts":
         captions = options.get("captions", False)
-        transcript = listen(control.child(0.0, 0.3)) if captions else None
-        step = control.child(0.3, 0.7) if captions else control
+        transcript = (options.get("transcript") or None) if captions else None
+        step = control
+        if captions and not transcript:
+            transcript, step = listen(control.child(0.0, 0.3)), control.child(0.3, 0.7)
         results = make_shorts(
             source, folder, length=options.get("length", 30), count=options.get("count", 3),
             layout=options.get("layout", "track"),
             remove_silence=options.get("remove_silence", True), transcript=transcript,
-            style=STYLES[options.get("style", "Bold Pop")], hook=options.get("hook", ""),
+            style=options.get("style_object") or STYLES[options.get("style", "Bold Pop")],
+            silence_db=settings.silence_db, min_silence=settings.min_silence_s, hook=options.get("hook", ""),
             control=step, **video)
         return [r.path for r in results]
     raise ZervxError(f"Unknown task: {kind}")

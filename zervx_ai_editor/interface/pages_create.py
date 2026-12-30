@@ -33,7 +33,7 @@ class ContentPage(Page):
         self.content = None
 
     def generate(self):
-        text = " ".join(s.text for s in self.app.transcript)
+        text = " ".join(s.text for s in self.app.pages["AI Subtitles"].current())
         topic = self.topic.get().strip()
         if not topic and not text and self.app.video:
             topic = self.app.video.path.stem

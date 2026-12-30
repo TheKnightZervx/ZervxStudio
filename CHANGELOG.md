@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.0
+- Fixed review findings: subtitle edits now saved and used by Shorts; no video switch during a job; Shorts no longer repeat footage and respect silence settings; OpenCV pinned below 5 for face tracking; audio tools work on WebM/ProRes; sign-in can be cancelled; CLI never overwrites; batch can download the speech model.
+- Checked a 2.6 GB file: analysis and export used under 300 MB of memory.
+
 ## 0.14.1
 - Added the MotionSites web-builder plugin to the Claude Code project settings and used it to make a project page (site/index.html). Added CLAUDE.md.
 

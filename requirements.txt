@@ -1,6 +1,6 @@
 # Runtime dependencies are added by the part that first uses them.
 # FFmpeg (ffmpeg.exe and ffprobe.exe) is required from Part 3: winget install Gyan.FFmpeg
 numpy>=1.26
-opencv-python-headless>=4.9
+opencv-python-headless>=4.9,<5
 Pillow>=10
 customtkinter>=5.2

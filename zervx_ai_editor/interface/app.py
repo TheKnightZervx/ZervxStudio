@@ -124,9 +124,12 @@ class App(ctk.CTk):
         return self.video
 
     def load_video(self, path) -> None:
+        if self.busy:       # a running job's result belongs to the current video
+            raise ZervxError("Wait for the current job or cancel it before changing video.")
         self.video = probe(path, self.ffmpeg_dir)
         self.transcript = []
         self.pages["AI Subtitles"].editor.delete("1.0", "end")
+        self.pages["Project Manager"].name.set("")
         self.pages["AI Video Editor"].video_changed()
         self.pages["Dashboard"].on_show()
         self.status(f"Loaded {self.video.path.name}")

@@ -103,7 +103,8 @@ class YouTubeClient:
         self.store, self.transport, self.sleep = store, transport, sleep
 
     # --- sign-in ---------------------------------------------------------
-    def connect(self, open_browser=webbrowser.open, timeout=180) -> None:
+    def connect(self, open_browser=webbrowser.open, timeout=180,
+                control: JobControl | None = None) -> None:
         verifier = secrets.token_urlsafe(64)
         state = secrets.token_urlsafe(24)
         challenge = base64.urlsafe_b64encode(
@@ -132,6 +133,8 @@ class YouTubeClient:
                 "code_challenge_method": "S256", "access_type": "offline", "prompt": "consent"}))
             deadline = time.monotonic() + timeout
             while not answer and time.monotonic() < deadline:
+                if control:
+                    control.checkpoint()
                 server.handle_request()
         if "code" not in answer:
             raise YouTubeError("Sign-in was cancelled or timed out.")

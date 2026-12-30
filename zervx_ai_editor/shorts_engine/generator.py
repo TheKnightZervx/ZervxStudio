@@ -30,10 +30,21 @@ class ShortResult:
     reasons: tuple[str, ...]
 
 
-def plan_ranges(duration, silences, start, length):
+def _unused(begin, end, used):
+    """The parts of (begin, end) that no earlier Short has taken."""
+    parts = [(begin, end)]
+    for first, last in used:
+        parts = [piece for a, b in parts for piece in ((a, min(b, first)), (max(a, last), b))
+                 if piece[1] > piece[0]]
+    return parts
+
+
+def plan_ranges(duration, silences, start, length, used=()):
     """From `start`, collect non-silent ranges until they add up to `length`."""
     keep, total = [], 0.0
-    for begin, end in keep_ranges(duration, silences):
+    spans = [piece for a, b in keep_ranges(duration, silences)
+             for piece in _unused(a, b, used)]
+    for begin, end in spans:
         begin = max(begin, start)
         if end - begin < 0.2:
             continue
@@ -106,7 +117,7 @@ def render_vertical(clip, output, *, layout="track", subtitles_ass: str = "", en
 
 
 def make_shorts(source, output_dir, *, length=30, count=3, layout="track",
-                remove_silence=True, transcript=None, style=None, hook="",
+                remove_silence=True, silence_db=-35.0, min_silence=0.7, transcript=None, style=None, hook="",
                 encoder="auto", quality=20, ffmpeg_dir="",
                 control: JobControl | None = None) -> list[ShortResult]:
     """Create up to `count` Shorts. Existing files are never overwritten."""
@@ -121,14 +132,16 @@ def make_shorts(source, output_dir, *, length=30, count=3, layout="track",
                               ffmpeg_dir=ffmpeg_dir, control=control.child(0.0, 0.2))
     silences = []
     if remove_silence:
-        silences = detect_silence(info.path, ffmpeg_dir=ffmpeg_dir,
+        silences = detect_silence(info.path, silence_db, min_silence, ffmpeg_dir=ffmpeg_dir,
                                   control=control.child(0.2, 0.1))
-    results = []
+    results, used = [], []
     share = 0.7 / max(1, len(moments))
     for number, moment in enumerate(moments, 1):
-        keep = plan_ranges(info.duration, silences, moment.start, length)
-        if not keep:
+        keep = plan_ranges(info.duration, silences, moment.start, length, used)
+        # Skip leftovers: a clip squeezed between earlier ones is not worth keeping.
+        if not keep or (used and sum(e - s for s, e in keep) < length / 2):
             continue
+        used += keep
         name = f"{info.path.stem} short {length}s {number}"
         output, extra = output_dir / f"{name}.mp4", 2
         while output.exists():

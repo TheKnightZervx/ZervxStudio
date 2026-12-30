@@ -9,6 +9,7 @@ from unittest import mock
 
 from tests.media import make_video
 from zervx_ai_editor.core.paths import AppPaths
+from zervx_ai_editor.subtitle_engine.model import Segment
 
 HAVE_GUI = (os.name == "nt" and importlib.util.find_spec("customtkinter") is not None
             and importlib.util.find_spec("tkinter") is not None)
@@ -130,6 +131,22 @@ class InterfaceTests(unittest.TestCase):
         self.app.safely(youtube.queue)
         self.assertEqual(len(self.app.store.uploads()), 1)
         self.assertEqual(self.errors, [])
+
+
+    def test_6_edits_are_kept_and_video_is_locked_during_jobs(self):
+        self.app.load_video(self.video)
+        subtitles = self.page("AI Subtitles")
+        subtitles.load([Segment(0, 2, "hello world")])
+        subtitles.set_text(subtitles.editor, "1\n00:00:00,000 --> 00:00:02,900\nhello world\n")
+        self.assertAlmostEqual(subtitles.segments()[0].end, 2.9)
+        projects = self.page("Project Manager")
+        projects.name.set("edited")
+        self.app.safely(projects.save)
+        self.assertEqual(self.app.store.projects()["edited"]["subtitles"][0][1], 2.9)
+        self.app.run_job("Waiting", lambda c: time.sleep(1))
+        self.app.safely(lambda: self.app.load_video(self.video))
+        self.assertEqual(len(self.errors), 1)
+        self.wait()
 
 
 class SplashTimingTests(unittest.TestCase):

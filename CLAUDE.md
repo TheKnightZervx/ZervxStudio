@@ -6,8 +6,6 @@ Free, local AI video editing for Windows 10/11. Python 3.11+, package `zervx_ai_
 - Do not build an EXE, installer or package until the owner says "BUILD THE APP".
 - No paid APIs. Never commit secrets, tokens or media.
 - Never modify or overwrite a user's source video.
-- The Android files (`mobile-gamelab/`, `*.zip`, `build-apk*.yml`) are a separate
-  project in this repository. Leave them alone unless asked.
 
 ## Workflow
 - Test: `python -m unittest discover -s tests -t . -v`
