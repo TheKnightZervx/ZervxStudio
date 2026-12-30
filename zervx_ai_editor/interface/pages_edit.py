@@ -69,6 +69,8 @@ class VideoEditor(Page):
         self.button(row, "Move left", lambda: self.move_clip(-1))
         self.button(row, "Move right", lambda: self.move_clip(1))
         self.button(row, "Delete clip", self.delete_clip)
+        self.button(row, "Undo", self.undo_edit)
+        self.button(row, "Redo", self.redo_edit)
         card = self.card("Trim and export")
         row = self.row(card)
         self.start = self.entry(row, "Start (s)", 0, 80)
@@ -110,6 +112,12 @@ class VideoEditor(Page):
 
     def delete_clip(self):
         self.app.safely(self.timeline.delete_selected)
+
+    def undo_edit(self):
+        self.app.safely(self.timeline.undo)
+
+    def redo_edit(self):
+        self.app.safely(self.timeline.redo)
 
     def play(self):
         self.app.open_path(self.app.need_video().path)
