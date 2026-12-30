@@ -20,6 +20,7 @@ class Preview(ctk.CTkFrame):
         self.app, self.size, self.image = app, size, None
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="zervx-preview")
         self._pending = None
+        self._poll_after_id = None
         self._closed = False
         self._request_id = 0
         self.label = ctk.CTkLabel(self, text="No picture yet", width=size[0], height=size[1],
@@ -57,11 +58,12 @@ class Preview(ctk.CTkFrame):
         self._pending = future
 
         def poll():
+            self._poll_after_id = None
             if self._closed or request_id != self._request_id:
                 return
             if not future.done():
                 try:
-                    self.after(60, poll)
+                    self._poll_after_id = self.after(60, poll)
                 except tk.TclError:
                     self.close()
                 return
@@ -90,9 +92,16 @@ class Preview(ctk.CTkFrame):
             return
         self._closed = True
         self._request_id += 1
+        if self._poll_after_id is not None:
+            try:
+                self.after_cancel(self._poll_after_id)
+            except tk.TclError:
+                pass
+            self._poll_after_id = None
         if self._pending is not None:
             self._pending.cancel()
-        self._pool.shutdown(wait=False, cancel_futures=True)
+        # Do not leave a decoder thread alive after Tk widgets are destroyed.
+        self._pool.shutdown(wait=True, cancel_futures=True)
 
 
 class Timeline(tk.Canvas):
