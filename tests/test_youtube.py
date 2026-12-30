@@ -80,7 +80,7 @@ class YouTubeTests(unittest.TestCase):
                       made_for_kids=False).body()
 
     def test_resumable_upload_recovers(self):
-        replies = [(200, {"Location": "https://upload/session"}, b""), (503, {}, b""),
+        replies = [(200, {"Location": "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=test"}, b""), (503, {}, b""),
                    (308, {"Range": "bytes=0-3"}, b""), (201, {}, b'{"id":"abc"}')]
         sent = []
 
@@ -93,6 +93,30 @@ class YouTubeTests(unittest.TestCase):
         self.assertEqual(video_id, "abc")
         self.assertEqual([r for r, _ in sent[1:]],
                          ["bytes 0-9/10", "bytes */10", "bytes 4-9/10"])
+
+    def test_upload_rejects_untrusted_resumable_session_urls(self):
+        invalid_urls = (
+            "http://www.googleapis.com/upload/youtube/v3/videos?upload_id=test",
+            "https://attacker.example/upload/youtube/v3/videos?upload_id=test",
+            "https://www.googleapis.com.evil.example/upload/youtube/v3/videos?upload_id=test",
+            "https://user@www.googleapis.com/upload/youtube/v3/videos?upload_id=test",
+            "https://www.googleapis.com:444/upload/youtube/v3/videos?upload_id=test",
+            "https://www.googleapis.com/upload/other?upload_id=test",
+            "https://www.googleapis.com/upload/youtube/v3/videos",
+        )
+        for session_url in invalid_urls:
+            with self.subTest(session_url=session_url):
+                calls = []
+
+                def transport(method, url, headers, data):
+                    calls.append((method, url, headers))
+                    return 200, {"Location": session_url}, b""
+
+                client = yt.YouTubeClient("id", "s", self.store, transport)
+                with self.assertRaises(YouTubeError):
+                    client.upload(yt.Upload(self.video, "t", made_for_kids=False),
+                                  approved=True)
+                self.assertEqual([method for method, _, _ in calls], ["POST"])
 
     def test_sign_in_with_pkce(self):
         def transport(method, url, headers, data):
