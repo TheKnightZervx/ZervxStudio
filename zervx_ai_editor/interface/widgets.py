@@ -139,11 +139,52 @@ class Timeline(tk.Canvas):
         self.media_name = "No media loaded"
         self.model = TimelineModel()
         self.selected_clip_id = None
+        self.zoom = 1.0
+        self.view_start = 0.0
         self.bind("<Button-1>", self._click)
         self.bind("<Configure>", lambda e: self.draw())
+        self.bind("<Shift-MouseWheel>", self._wheel_scroll)
 
     def _track_width(self):
         return max(2, self.winfo_width() - 104)
+
+    def _view_duration(self):
+        duration = self.model.timeline_duration
+        return duration / self.zoom if duration > 0 else 0.0
+
+    def _clamp_view(self):
+        duration = self.model.timeline_duration
+        self.zoom = min(16.0, max(1.0, self.zoom))
+        visible = self._view_duration()
+        self.view_start = min(max(0.0, self.view_start), max(0.0, duration - visible))
+
+    def zoom_by(self, factor):
+        if factor <= 0:
+            raise ValueError("Zoom factor must be positive.")
+        duration = self.model.timeline_duration
+        if duration <= 0:
+            return
+        centre = self.view_start + self._view_duration() / 2
+        self.zoom = min(16.0, max(1.0, self.zoom * factor))
+        self.view_start = centre - self._view_duration() / 2
+        self._clamp_view()
+        self.draw()
+
+    def fit_view(self):
+        self.zoom, self.view_start = 1.0, 0.0
+        self.draw()
+
+    def scroll_view(self, direction):
+        visible = self._view_duration()
+        if visible <= 0:
+            return
+        self.view_start += direction * visible * 0.2
+        self._clamp_view()
+        self.draw()
+
+    def _wheel_scroll(self, event):
+        self.scroll_view(-1 if event.delta > 0 else 1)
+        return "break"
 
     def set_media(self, name):
         self.media_name = Path(name).name if name else "No media loaded"
