@@ -2,9 +2,10 @@
 
 This is a development/test build, not a production release.
 
-- **Preview:** the editor extracts still frames for preview. **Open in player**
-  launches the original source in the Windows default player; it does not play the
-  edited timeline inside the app.
+- **Preview:** the editor now plays decoded video frames inside the app, but audio is
+  not played in the preview yet. Playback is for the source video; the timeline's split,
+  trim and reorder edits are applied when exporting, not yet rendered as a live preview.
+  **Open in player** remains available for the original source.
 - **Timeline:** video segments can be split, trimmed, moved and exported. Audio and
   subtitle lanes are visual overlays/analysis aids, not a full independent
   multitrack audio/video compositor.
