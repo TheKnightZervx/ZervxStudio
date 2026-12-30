@@ -51,6 +51,8 @@ separate track, results may cut speech, so check the output.
 
 YouTube setup: see [docs/YOUTUBE_SETUP.md](docs/YOUTUBE_SETUP.md).
 
+Subscription plans are currently a non-purchasable preview. See [billing and launch requirements](docs/BILLING_AND_COMPLIANCE.md) before enabling payments.
+
 ## Project page
 
 `site/index.html` is a self-contained page about the editor. Open it in a browser.
