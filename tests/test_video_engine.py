@@ -1,3 +1,4 @@
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -46,6 +47,15 @@ class VideoEngineTests(unittest.TestCase):
         out = export_segments(self.video, [(0, 1)], self.root / "big.mp4",
                               resolution="720p", encoder="cpu")
         self.assertEqual(probe(out).height, 720)
+
+    def test_rejects_malformed_export_segments(self):
+        cases = [[(1,)], [("not-a-number", 2)], [(float("nan"), 2)],
+                 [(0, float("inf"))], [(2, 1)]]
+        for segments in cases:
+            with self.subTest(segments=segments):
+                with self.assertRaises(MediaError):
+                    export_segments(self.video, segments, self.root / "invalid.mp4",
+                                    encoder="cpu")
 
     def test_never_overwrites_source(self):
         with self.assertRaises(MediaError):
