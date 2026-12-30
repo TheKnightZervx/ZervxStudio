@@ -192,7 +192,20 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
 
-    def test_7_preview_shutdown_waits_for_decoder_worker(self):
+    def test_7_preview_playback_runs_off_ui_thread_and_stops(self):
+        preview = self.app.pages["AI Video Editor"].preview
+        preview.play_file(self.video, 0.0)
+        worker = preview._play_thread
+        self.assertIsNotNone(worker)
+        self.assertTrue(worker.is_alive(), "playback decoder did not start")
+        deadline = time.time() + 3
+        while preview._play_queue is not None and time.time() < deadline:
+            self.app.update()
+            time.sleep(0.02)
+        preview.stop_playback()
+        self.assertFalse(worker.is_alive(), "playback decoder survived Stop")
+
+    def test_8_preview_shutdown_waits_for_decoder_worker(self):
         preview = self.app.pages["AI Video Editor"].preview
         started = __import__("threading").Event()
 
