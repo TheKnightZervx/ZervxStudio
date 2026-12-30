@@ -286,6 +286,47 @@ class SettingsPage(Page):
                 else self.entry(row, label, current, 300 if item.type is str else 80))
         self.button(self.row(card), "Save settings", self.save)
 
+        # Subscription catalogue is informational until a payment provider and
+        # server-side entitlement verification are configured. Never imply a
+        # purchase or activate paid features from this local screen.
+        plans = self.card("Plans & subscription")
+        self.note(plans, "Choose a plan when subscriptions launch. Prices and billing "
+                        "will be announced after payment support is verified. "
+                        "No payment is collected in this preview.")
+        self.plan_status = self.note(plans, "Current access: Free preview • No active subscription")
+        catalogue = (
+            ("FREE", "Free forever", (
+                "Core video editing and manual exports",
+                "Local projects and subtitle tools",
+                "No payment required",
+            )),
+            ("CREATOR", "Creator • Subscription", (
+                "Everything in Free",
+                "Advanced AI-assisted creation tools",
+                "Shorts and content workflow upgrades",
+                "Higher usage allowances when available",
+            )),
+            ("STUDIO", "Studio • Subscription", (
+                "Everything in Creator",
+                "Batch and multi-project productivity tools",
+                "Advanced creator workflow features",
+                "Priority feature access",
+            )),
+        )
+        for name, heading, features in catalogue:
+            plan = self.card(heading)
+            self.note(plan, "  •  ".join(features))
+            self.note(plan, "Price: Coming soon")
+            self.button(self.row(plan), "Selected" if name == "FREE" else "Coming soon",
+                        lambda n=name: self.select_plan(n))
+
+    def select_plan(self, name):
+        if name != "FREE":
+            self.app.status("Subscriptions are not active yet. No charge was made.")
+            return
+        self.plan_status.configure(text="Current access: Free preview • No active subscription")
+        self.app.status("Free preview selected.")
+
     def save(self):
         data = {}
         try:
