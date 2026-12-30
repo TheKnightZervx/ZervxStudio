@@ -254,8 +254,8 @@ class ProjectsPage(Page):
         self.button(row, "Save current", self.save)
         self.button(row, "Open", self.open)
         self.button(row, "Remove from list", self.delete, danger=True)
-        self.note(card, "A project remembers the video and its subtitles. Removing it never "
-                        "deletes video files.")
+        self.note(card, "A project remembers the video, timeline edits and subtitles. Removing it "
+                        "never deletes video files.")
         self.list = self.note(card, "")
 
     def save(self):

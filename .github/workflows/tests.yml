@@ -66,15 +66,26 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
       - name: Build portable application
         shell: pwsh
         run: ./tools/build_windows.ps1
-      - name: Create test archive
+      - name: Create portable test archive
         shell: pwsh
         run: Compress-Archive -Path dist/ZervxAiEditor -DestinationPath dist/ZervxAiEditor-Windows-x64.zip
+      - name: Build and smoke-test Windows installer
+        shell: pwsh
+        run: ./tools/build_installer.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: ZervxAiEditor-Windows-x64
           path: dist/ZervxAiEditor-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZervxAiEditor-Windows-x64-Setup
+          path: dist/installer/ZervxAiEditor-Setup.exe
           if-no-files-found: error
           retention-days: 14
