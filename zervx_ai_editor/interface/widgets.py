@@ -186,12 +186,17 @@ class Timeline(tk.Canvas):
     def trim_selected_left(self):
         clip, source_time = self._selected_source_time()
         self.model.trim(clip.id, source_start=source_time)
+        # Keep the playhead just inside the shortened clip. Leaving it exactly
+        # on the new boundary would make the next trim action appear invalid.
+        self.marker = clip.timeline_start + min(0.001, clip.duration / 2)
         self.draw()
         return clip
 
     def trim_selected_right(self):
         clip, source_time = self._selected_source_time()
         self.model.trim(clip.id, source_end=source_time)
+        # Keep the playhead just inside the shortened clip for a follow-up trim.
+        self.marker = clip.timeline_end - min(0.001, clip.duration / 2)
         self.draw()
         return clip
 
