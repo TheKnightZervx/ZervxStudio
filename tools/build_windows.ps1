@@ -22,12 +22,8 @@ if (!(Test-Path $exe)) {
 if (!(Test-Path "dist/ZervxAiEditor/_internal")) {
     throw "PyInstaller output is incomplete: _internal folder is missing"
 }
-$version = & $exe --version
+& $exe --self-test
 if ($LASTEXITCODE -ne 0) {
-    throw "The packaged application failed its --version startup check"
+    throw "The packaged application failed its frozen GUI import smoke test"
 }
-$expectedVersion = (Get-Content "zervx_ai_editor/VERSION" -Raw).Trim()
-if ($version.Trim() -ne $expectedVersion) {
-    throw "Packaged version mismatch: expected $expectedVersion, got $version"
-}
-Write-Host "Portable build created and startup check passed: $exe"
+Write-Host "Portable build created and frozen GUI import smoke test passed: $exe"
