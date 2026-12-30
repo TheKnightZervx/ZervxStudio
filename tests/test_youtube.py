@@ -31,6 +31,32 @@ class YouTubeTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_lists_recent_channel_uploads(self):
+        replies = [
+            {"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "PL123"}}}]},
+            {"items": [{"snippet": {"title": "My edit", "publishedAt": "2026-12-30T10:00:00Z"},
+                        "contentDetails": {"videoId": "vid_123"}}]},
+        ]
+        calls = []
+
+        def transport(method, url, headers, data):
+            calls.append(url)
+            return 200, {}, json.dumps(replies.pop(0)).encode()
+
+        client = yt.YouTubeClient("id", "s", self.store, transport)
+        videos = client.my_videos()
+        self.assertEqual(videos, [{
+            "video_id": "vid_123", "title": "My edit",
+            "published_at": "2026-12-30T10:00:00Z",
+        }])
+        self.assertIn("playlistItems", calls[1])
+        self.assertIn("playlistId=PL123", calls[1])
+
+    def test_video_list_limit_is_validated(self):
+        client = yt.YouTubeClient("id", "s", self.store, transport=None)
+        with self.assertRaises(YouTubeError):
+            client.my_videos(0)
+
     def test_upload_requires_approval_and_kids_answer(self):
         client = yt.YouTubeClient("id", "s", self.store, transport=None)
         with self.assertRaises(YouTubeError):
