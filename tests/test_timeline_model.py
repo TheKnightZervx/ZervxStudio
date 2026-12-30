@@ -30,7 +30,7 @@ class TimelineModelTests(unittest.TestCase):
 
     def test_move_changes_export_order(self):
         right = self.model.split(self.first, 5)
-        self.model.move(right.id, 0)
+        self.model.move(right.id, 0.1)
         self.assertEqual(self.model.export_segments(), [(5.0, 12.0), (0.0, 5.0)])
 
     def test_delete_removes_clip(self):
