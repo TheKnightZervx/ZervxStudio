@@ -130,8 +130,9 @@ class Preview(ctk.CTkFrame):
         self._play_error = None
 
         def decode():
-            capture = cv2.VideoCapture(str(video))
+            capture = None
             try:
+                capture = cv2.VideoCapture(str(video))
                 if not capture.isOpened():
                     raise RuntimeError("OpenCV could not open this video.")
                 fps = capture.get(cv2.CAP_PROP_FPS)
@@ -155,15 +156,18 @@ class Preview(ctk.CTkFrame):
                         pass
                     stop.wait(max(0.0, interval - (time.monotonic() - started)))
             except Exception as exc:
-                # Keep the error separate from the bounded frame queue. A full
-                # queue must not hide the reason playback stopped.
-                # Keep failures on this playback session. A stopped decoder
-                # may finish after a new session starts; it must never overwrite
-                # the new session's error state.
+                # Keep the error on this session; an old decoder must never
+                # overwrite the state belonging to a newer playback request.
                 session["error"] = exc
             finally:
-                capture.release()
-                # Replace a queued frame so completion is always observable.
+                if capture is not None:
+                    try:
+                        capture.release()
+                    except Exception as exc:
+                        if session["error"] is None:
+                            session["error"] = exc
+                # Always signal completion, including VideoCapture construction
+                # or release failures, and replace any queued frame if needed.
                 while True:
                     try:
                         frames.put_nowait(None)
@@ -183,6 +187,7 @@ class Preview(ctk.CTkFrame):
         session = session or self._play_session
         if self._closed or session is None or session is not self._play_session:
             return
+        self._play_poll_id = None
         frames = session["queue"]
         try:
             frame = frames.get_nowait()
