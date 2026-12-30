@@ -271,6 +271,47 @@ class InterfaceTests(unittest.TestCase):
         self.assertIsNone(preview._play_queue, "finished playback kept polling the UI")
         self.assertIsNone(preview._play_thread)
 
+    def test_8a_preview_plays_timeline_segments_in_order(self):
+        preview = self.app.pages["AI Video Editor"].preview
+        seeks, reads = [], []
+        current = {"remaining": 0}
+
+        class SegmentedCapture:
+            def isOpened(self):
+                return True
+
+            def get(self, _property):
+                return 25.0
+
+            def set(self, _property, value):
+                seeks.append(int(value))
+                current["remaining"] = 2 if int(value) == 2 else 1
+                reads.append(0)
+                return True
+
+            def read(self):
+                if current["remaining"] <= 0:
+                    return False, None
+                current["remaining"] -= 1
+                reads[-1] += 1
+                return True, np.zeros((16, 16, 3), dtype=np.uint8)
+
+            def release(self):
+                pass
+
+        with mock.patch("zervx_ai_editor.interface.widgets.cv2.VideoCapture",
+                        return_value=SegmentedCapture()):
+            preview.play_file(self.video, segments=[(0.08, 0.16), (0.0, 0.04)])
+            deadline = time.time() + 5
+            while preview._play_session is not None and time.time() < deadline:
+                self.app.update()
+                time.sleep(0.01)
+            self.app.update()
+
+        self.assertEqual(seeks, [2, 0], "preview did not seek through clips in timeline order")
+        self.assertEqual(reads, [2, 1], "preview decoded frames outside the selected clip ranges")
+        self.assertIsNone(preview._play_session)
+
     def test_9_preview_reports_decoder_open_errors(self):
         preview = self.app.pages["AI Video Editor"].preview
         released = __import__("threading").Event()
