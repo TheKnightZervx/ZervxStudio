@@ -1,5 +1,6 @@
 """Video import: validate a file and read its properties with ffprobe."""
 import json
+import math
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,9 +44,16 @@ def probe(path, ffmpeg_dir: str = "") -> MediaInfo:
                                 creationflags=NO_WINDOW)
     except subprocess.TimeoutExpired as exc:
         raise MediaError("Reading the video took too long.") from exc
+    except OSError as exc:
+        raise MediaError(f"Could not inspect {path.name}: {exc}") from exc
     if result.returncode != 0:
         raise MediaError(f"The file is damaged or not a video: {path.name}")
-    data = json.loads(result.stdout.decode("utf-8", "replace"))
+    try:
+        data = json.loads(result.stdout.decode("utf-8", "replace"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise MediaError(f"Could not read video metadata for {path.name}.") from exc
+    if not isinstance(data, dict):
+        raise MediaError(f"Invalid video metadata for {path.name}.")
     streams = data.get("streams", [])
     video = next((s for s in streams if s.get("codec_type") == "video"
                   and not s.get("disposition", {}).get("attached_pic")), None)
@@ -53,9 +61,11 @@ def probe(path, ffmpeg_dir: str = "") -> MediaInfo:
         raise MediaError(f"No video stream in {path.name}")
     try:
         duration = float(data["format"]["duration"])
-    except (KeyError, ValueError) as exc:
-        raise MediaError(f"Could not read the duration of {path.name}") from exc
-    width, height = int(video.get("width", 0)), int(video.get("height", 0))
+        width, height = int(video.get("width", 0)), int(video.get("height", 0))
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise MediaError(f"Could not read valid video properties for {path.name}.") from exc
+    if not math.isfinite(duration) or duration <= 0 or width <= 0 or height <= 0:
+        raise MediaError(f"Video metadata contains invalid duration or dimensions: {path.name}")
     rotation = next((d["rotation"] for d in video.get("side_data_list", [])
                      if "rotation" in d), video.get("tags", {}).get("rotate", 0))
     if abs(int(float(rotation))) % 180 == 90:
