@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tests.media import make_video
 from zervx_ai_editor.core.errors import CancelledError, MediaError
@@ -25,6 +26,26 @@ class VideoEngineTests(unittest.TestCase):
         info = probe(self.video)
         self.assertEqual((info.width, info.height, info.audio_tracks), (320, 180, 1))
         self.assertAlmostEqual(info.duration, 6, delta=0.2)
+
+    def test_probe_rejects_malformed_metadata(self):
+        bad = self.root / "metadata.mp4"
+        bad.write_bytes(b"placeholder")
+        result = type("Result", (), {"returncode": 0, "stdout": b"not-json"})()
+        with patch("zervx_ai_editor.video_engine.probe.subprocess.run", return_value=result):
+            with self.assertRaises(MediaError):
+                probe(bad)
+
+    def test_probe_rejects_non_finite_or_zero_duration(self):
+        bad = self.root / "metadata-duration.mp4"
+        bad.write_bytes(b"placeholder")
+        for duration in ("nan", "inf", "0"):
+            payload = ('{"format":{"duration":"' + duration
+                       + '"},"streams":[{"codec_type":"video","width":320,"height":180}]}').encode()
+            result = type("Result", (), {"returncode": 0, "stdout": payload})()
+            with self.subTest(duration=duration):
+                with patch("zervx_ai_editor.video_engine.probe.subprocess.run", return_value=result):
+                    with self.assertRaises(MediaError):
+                        probe(bad)
 
     def test_rejects_damaged_and_missing(self):
         bad = self.root / "bad.mp4"
