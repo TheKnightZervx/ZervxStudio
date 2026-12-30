@@ -1,0 +1,93 @@
+"""Editable, dependency-free timeline clip model.
+
+Times are measured in seconds on the source media. The model deliberately keeps
+source in/out points separate from timeline position so clips can be rearranged
+without changing the original media.
+"""
+from dataclasses import dataclass
+from uuid import uuid4
+
+
+@dataclass
+class Clip:
+    source_start: float
+    source_end: float
+    timeline_start: float
+    id: str
+
+    @property
+    def duration(self):
+        return self.source_end - self.source_start
+
+    @property
+    def timeline_end(self):
+        return self.timeline_start + self.duration
+
+
+class TimelineModel:
+    """Ordered clips with validated trim, split, move, and delete operations."""
+
+    def __init__(self, duration=0.0):
+        self.duration = max(0.0, float(duration))
+        self.clips = []
+        if self.duration:
+            self.clips.append(Clip(0.0, self.duration, 0.0, uuid4().hex))
+
+    def _clip(self, clip_id):
+        for clip in self.clips:
+            if clip.id == clip_id:
+                return clip
+        raise KeyError(clip_id)
+
+    def _sort(self):
+        self.clips.sort(key=lambda clip: (clip.timeline_start, clip.id))
+
+    def _validate_source_range(self, start, end):
+        start, end = float(start), float(end)
+        if start < 0 or end > self.duration or end - start < 0.05:
+            raise ValueError("Clip range must be at least 0.05 seconds and inside the source.")
+        return start, end
+
+    def trim(self, clip_id, source_start=None, source_end=None):
+        clip = self._clip(clip_id)
+        start = clip.source_start if source_start is None else source_start
+        end = clip.source_end if source_end is None else source_end
+        start, end = self._validate_source_range(start, end)
+        old_end = clip.source_end
+        clip.source_start, clip.source_end = start, end
+        # Keep the clip's timeline start stable when trimming its left edge.
+        if source_start is not None:
+            clip.timeline_start += start - clip.source_start if False else 0
+        self._sort()
+        return clip
+
+    def split(self, clip_id, source_time):
+        clip = self._clip(clip_id)
+        point = float(source_time)
+        if point - clip.source_start < 0.05 or clip.source_end - point < 0.05:
+            raise ValueError("Split point must leave at least 0.05 seconds on each side.")
+        right = Clip(point, clip.source_end,
+                     clip.timeline_start + point - clip.source_start, uuid4().hex)
+        clip.source_end = point
+        self.clips.append(right)
+        self._sort()
+        return right
+
+    def move(self, clip_id, timeline_start):
+        clip = self._clip(clip_id)
+        position = float(timeline_start)
+        if position < 0:
+            raise ValueError("A clip cannot start before timeline zero.")
+        clip.timeline_start = position
+        self._sort()
+        return clip
+
+    def delete(self, clip_id):
+        clip = self._clip(clip_id)
+        self.clips.remove(clip)
+        return clip
+
+    def export_segments(self):
+        """Return source ranges in timeline order for the current edit."""
+        return [(clip.source_start, clip.source_end) for clip in sorted(
+            self.clips, key=lambda item: (item.timeline_start, item.id))]
