@@ -20,8 +20,8 @@ class TimelineModelTests(unittest.TestCase):
     def test_trim_left_preserves_timeline_right_edge(self):
         clip = self.model.trim(self.first, source_start=2)
         self.assertEqual((clip.source_start, clip.source_end), (2.0, 12.0))
-        self.assertEqual(clip.timeline_start, 0.0)
-        self.assertEqual(clip.timeline_end, 10.0)
+        self.assertEqual(clip.timeline_start, 2.0)
+        self.assertEqual(clip.timeline_end, 12.0)
 
     def test_trim_rejects_invalid_range(self):
         with self.assertRaises(ValueError):
