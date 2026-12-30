@@ -129,6 +129,13 @@ class Timeline(tk.Canvas):
         self.marker = min(self.marker, duration) if duration else 0.0
         self.draw()
 
+    def set_analysis_data(self, scenes=(), silences=(), highlights=()):
+        """Update source-time analysis overlays without discarding the user's edit."""
+        self.scenes = list(scenes)
+        self.silences = list(silences)
+        self.highlights = list(highlights)
+        self.draw()
+
     def _click(self, event):
         edited_duration = self.model.timeline_duration
         if edited_duration <= 0:
