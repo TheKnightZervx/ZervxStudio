@@ -22,4 +22,12 @@ if (!(Test-Path $exe)) {
 if (!(Test-Path "dist/ZervxAiEditor/_internal")) {
     throw "PyInstaller output is incomplete: _internal folder is missing"
 }
-Write-Host "Portable build created: $exe"
+$version = & $exe --version
+if ($LASTEXITCODE -ne 0) {
+    throw "The packaged application failed its --version startup check"
+}
+$expectedVersion = (Get-Content "zervx_ai_editor/VERSION" -Raw).Trim()
+if ($version.Trim() -ne $expectedVersion) {
+    throw "Packaged version mismatch: expected $expectedVersion, got $version"
+}
+Write-Host "Portable build created and startup check passed: $exe"
