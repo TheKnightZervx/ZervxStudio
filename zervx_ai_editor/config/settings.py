@@ -1,6 +1,7 @@
 """User settings stored as JSON. No secrets are ever stored here."""
 import json
 import logging
+import math
 import os
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
@@ -34,10 +35,12 @@ class Settings:
             raise ConfigError("Quality must be between 0 and 51.")
         if not -90 <= self.silence_db < 0:
             raise ConfigError("Silence level must be between -90 and 0 dB.")
-        if not self.min_silence_s > 0:
-            raise ConfigError("Minimum silence must be greater than zero.")
-        if not 0 < self.scene_threshold < 1:
-            raise ConfigError("Scene threshold must be between 0 and 1.")
+        if not math.isfinite(self.silence_db) or not -90 <= self.silence_db < 0:
+            raise ConfigError("Silence level must be finite and between -90 and 0 dB.")
+        if not math.isfinite(self.min_silence_s) or self.min_silence_s <= 0:
+            raise ConfigError("Minimum silence must be finite and greater than zero.")
+        if not math.isfinite(self.scene_threshold) or not 0 < self.scene_threshold < 1:
+            raise ConfigError("Scene threshold must be finite and between 0 and 1.")
         return self
 
 
