@@ -285,7 +285,13 @@ class InterfaceTests(unittest.TestCase):
         with mock.patch("zervx_ai_editor.interface.widgets.cv2.VideoCapture",
                         return_value=FailedCapture()):
             preview.play_file(self.video, 0.0)
-            self.assertTrue(released.wait(3), "failed decoder did not close its capture")
+            # Keep Tk responsive while the decoder worker reports its failure.
+            # A blocking Event.wait can starve UI teardown/polling on slower runners.
+            deadline = time.time() + 5
+            while not released.is_set() and time.time() < deadline:
+                self.app.update()
+                time.sleep(0.02)
+            self.assertTrue(released.is_set(), "failed decoder did not close its capture")
             deadline = time.time() + 3
             while preview._play_session is not None and time.time() < deadline:
                 self.app.update()
