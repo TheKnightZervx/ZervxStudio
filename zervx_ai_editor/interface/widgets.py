@@ -8,6 +8,7 @@ import customtkinter as ctk
 from PIL import Image
 
 from zervx_ai_editor.interface import theme
+from zervx_ai_editor.interface.timeline_model import TimelineModel
 from zervx_ai_editor.thumbnail_engine.thumbnails import extract_frame
 
 
@@ -104,6 +105,8 @@ class Timeline(tk.Canvas):
         self.marker = 0.0
         self.subtitle_segments = []
         self.media_name = "No media loaded"
+        self.model = TimelineModel()
+        self.selected_clip_id = None
         self.bind("<Button-1>", lambda e: self.seek((e.x - 92) / max(1, self._track_width())))
         self.bind("<Configure>", lambda e: self.draw())
 
@@ -120,9 +123,32 @@ class Timeline(tk.Canvas):
 
     def set_data(self, duration, scenes=(), silences=(), highlights=()):
         self.duration, self.scenes = duration, list(scenes)
+        self.model = TimelineModel(duration)
+        self.selected_clip_id = self.model.clips[0].id if self.model.clips else None
         self.silences, self.highlights = list(silences), list(highlights)
         self.marker = min(self.marker, duration) if duration else 0.0
         self.draw()
+
+    def split_at_marker(self):
+        if not self.model.clips:
+            raise ValueError("There is no clip to split.")
+        clip = next((item for item in self.model.clips
+                     if item.timeline_start <= self.marker < item.timeline_end), None)
+        if clip is None:
+            raise ValueError("Move the playhead inside a clip before splitting.")
+        source_time = clip.source_start + self.marker - clip.timeline_start
+        right = self.model.split(clip.id, source_time)
+        self.selected_clip_id = right.id
+        self.draw()
+        return right
+
+    def delete_selected(self):
+        if not self.selected_clip_id:
+            raise ValueError("Select a clip before deleting.")
+        removed = self.model.delete(self.selected_clip_id)
+        self.selected_clip_id = None
+        self.draw()
+        return removed
 
     def seek(self, fraction: float) -> None:
         if self.duration:
@@ -157,10 +183,17 @@ class Timeline(tk.Canvas):
             self.create_rectangle(left, top, right, bottom, fill=theme.CARD,
                                   outline=theme.BORDER)
 
-        self.create_rectangle(left + 2, 36, right - 2, 60, fill=theme.BORDER,
-                              outline=theme.GOLD, width=1)
-        self.create_text(left + 9, 48, text=self.media_name, anchor="w",
-                         fill=theme.TEXT, font=("Segoe UI", 9))
+        for clip in self.model.clips:
+            clip_left, clip_right = x(clip.timeline_start), x(clip.timeline_end)
+            selected = clip.id == self.selected_clip_id
+            self.create_rectangle(clip_left + 1, 36, max(clip_left + 3, clip_right - 1), 60,
+                                  fill=theme.BORDER, outline=theme.GOLD_BRIGHT if selected
+                                  else theme.GOLD, width=2 if selected else 1,
+                                  tags=("timeline_clip", clip.id))
+            self.create_text(clip_left + 8, 48,
+                             text=self.media_name if clip.source_start == 0 else
+                             f"Clip {clip.source_start:.1f}-{clip.source_end:.1f}s",
+                             anchor="w", fill=theme.TEXT, font=("Segoe UI", 9))
         self.create_rectangle(left + 2, 70, right - 2, 94, fill=theme.BORDER,
                               outline=theme.GOLD_BRIGHT, width=1)
         for start, end in self.silences:
