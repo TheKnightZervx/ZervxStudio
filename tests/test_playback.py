@@ -53,7 +53,7 @@ def wait_for(condition):
 class TimelineAudioTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temp = tempfile.TemporaryDirectory()
+        cls.temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.video = make_video(Path(cls.temp.name) / "v.mp4")   # silent from 2s to 4s
 
     @classmethod
