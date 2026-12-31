@@ -61,7 +61,7 @@ class App(ctk.CTk):
         brand_text.pack(side="left", fill="x", expand=True)
         ctk.CTkLabel(brand_text, text="ZervxAiEditor", font=(theme.FONT, 17, "bold"),
                      text_color=theme.TEXT).pack(anchor="w")
-        ctk.CTkLabel(brand_text, text="EDIT  •  CREATE  •  INSPIRE",
+        ctk.CTkLabel(brand_text, text="A ZERVXSTUDIO PRODUCT",
                      font=(theme.FONT, 8, "bold"), text_color=theme.GOLD).pack(anchor="w", pady=(2, 0))
         ctk.CTkFrame(sidebar, height=1, fg_color=theme.BORDER).pack(fill="x", padx=14, pady=(0, 12))
         area = ctk.CTkFrame(self, fg_color=theme.BACKGROUND)

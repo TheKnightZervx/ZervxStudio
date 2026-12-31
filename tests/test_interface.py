@@ -359,7 +359,12 @@ class InterfaceTests(unittest.TestCase):
                       preview.label.cget("text").lower())
 
     def test_z_preview_shutdown_waits_for_decoder_worker(self):
-        preview = self.app.pages["AI Video Editor"].preview
+        # Earlier UI tests may have closed the page-owned preview as part of
+        # exercising application shutdown. Use a fresh widget here so this
+        # test always verifies a live executor's shutdown behaviour.
+        from zervx_ai_editor.interface.widgets import Preview
+
+        preview = Preview(self.app, self.app)
         started = __import__("threading").Event()
 
         def decode():

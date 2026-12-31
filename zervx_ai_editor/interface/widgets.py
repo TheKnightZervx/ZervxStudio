@@ -192,6 +192,12 @@ class Preview(ctk.CTkFrame):
                     if source_end == float("inf"):
                         break
                     offset += float(source_end) - float(source_start)
+                # The final decoded frame is not the end of playback: keep the
+                # decoder session alive until the audio master reaches the end
+                # of the edited timeline. This prevents the picture worker from
+                # declaring completion while the final audio block is still queued.
+                while not stop.is_set() and clock.now() < offset:
+                    stop.wait(0.005)
             except Exception as exc:
                 # Keep the error on this session; an old decoder must never
                 # overwrite the state belonging to a newer playback request.
