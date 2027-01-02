@@ -1,0 +1,26 @@
+name: Claude Security Lab package
+on:
+  push:
+    branches: [claude-security-lab]
+    paths:
+      - "security-lab/**"
+      - ".github/workflows/claude-security-lab.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate standalone lab files
+        run: |
+          test -s security-lab/index.html
+          test -s security-lab/README.md
+          grep -q "Nothing connects to Claude or Anthropic" security-lab/index.html
+      - name: Upload directly downloadable lab folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zervx-Claude-Security-Lab
+          path: security-lab/
+          retention-days: 14

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909"><title>Zervx | Claude Security Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#090909;--panel:#141414;--line:#34302a;--gold:#d6ad55;--muted:#aaa39a;--good:#78c69a;--bad:#e18c7d}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#201a0d 0,#090909 48%);color:#f5f1e8;font:15px/1.55 system-ui,Segoe UI,Arial,sans-serif}
+main{max-width:900px;margin:auto;padding:28px 18px 60px}.brand{color:var(--gold);font-weight:800;letter-spacing:.18em;font-size:12px}
+h1{font-size:clamp(28px,6vw,42px);line-height:1.1;margin:10px 0}h1 span{color:var(--gold)}p{color:#d1cbc0}.sub{color:var(--muted);max-width:680px}
+.card{background:linear-gradient(145deg,#181818,#101010);border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0;box-shadow:0 12px 30px #0005}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+button,select{background:#201b10;border:1px solid #8b6d30;color:#f5e7c4;border-radius:10px;padding:11px 14px;font:inherit}
+button{cursor:pointer;font-weight:700}button.primary{background:linear-gradient(135deg,#e4c16f,#9a722b);color:#17120a;border:0}
+button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.scenario{border:1px solid var(--line);border-radius:12px;padding:14px;background:#101010}
+.scenario h3{font-size:15px;margin:0 0 5px;color:var(--gold)}.scenario p{font-size:13px;margin:0 0 12px;color:var(--muted)}
+.result{padding:12px;border-radius:10px;background:#0b0b0b;border:1px solid var(--line);margin-top:10px;white-space:pre-wrap}
+.ok{color:var(--good)}.fail{color:var(--bad)}.muted{color:var(--muted);font-size:13px}
+.kicker{color:var(--gold);font-weight:700;text-transform:uppercase;font-size:11px;letter-spacing:.12em}
+footer{border-top:1px solid var(--line);margin-top:24px;padding-top:18px;color:var(--muted);font-size:12px}
+code{color:#e6c778}
+</style></head>
+<body><main>
+<div class="brand">ZERVX SECURITY RESEARCH</div>
+<h1>Claude <span>Security Lab</span></h1>
+<p class="sub">An offline teaching simulator showing why an app's local “Pro” label is not the same as a subscription verified by a service.</p>
+<div class="card">
+ <div class="row"><div><div class="kicker">Local-only simulation</div><strong>Nothing connects to Claude or Anthropic.</strong><div class="muted">No login • No API key • No network requests • No real subscriptions</div></div><span style="font-size:30px;color:var(--gold)">Z</span></div>
+</div>
+<div class="card">
+ <div class="row"><div><h2 style="margin:0">Test scenarios</h2><div class="muted">Choose a scenario or run the full test suite.</div></div><button class="primary" id="runAll">Run all tests</button></div>
+ <div class="grid" id="scenarios" style="margin-top:16px"></div>
+ <div class="result" id="report" aria-live="polite">Ready. Run a test to see the simulated service decision.</div>
+</div>
+<div class="card">
+ <div class="kicker">Security lesson</div>
+ <h2>Why a modified APK cannot create a real subscription</h2>
+ <p>An app running on a user's phone is under that user's control. A local variable, cached screen, or modified interface can be changed. A properly designed service independently checks the account, subscription status, expiry, and proof of authorization before granting paid features.</p>
+ <p class="muted">This demo uses deliberately simplified mock data. It is not an implementation of Anthropic's systems, and passing these tests says nothing about Claude's actual security.</p>
+</div>
+<footer>© Zervx • Educational security simulator • Use only with systems you own or are authorized to test.</footer>
+</main>
+<script>
+"use strict";
+const cases=[
+{id:"forged",name:"Forged local Pro flag",desc:"The app claims Pro locally, but the service says Free.",data:{user:"zervx-demo",localPro:true,serverActive:false,serverUser:"zervx-demo",expires:Date.now()+86400000,issued:Date.now()}},
+{id:"account",name:"Account mismatch",desc:"A valid-looking entitlement belongs to a different account.",data:{user:"zervx-demo",localPro:true,serverActive:true,serverUser:"another-user",expires:Date.now()+86400000,issued:Date.now()}},
+{id:"expired",name:"Expired subscription",desc:"The service reports a subscription whose expiry is in the past.",data:{user:"zervx-demo",localPro:true,serverActive:true,serverUser:"zervx-demo",expires:Date.now()-1000,issued:Date.now()}},
+{id:"replay",name:"Replayed stale response",desc:"The service response is older than the allowed freshness window.",data:{user:"zervx-demo",localPro:true,serverActive:true,serverUser:"zervx-demo",expires:Date.now()+86400000,issued:Date.now()-3600000}},
+{id:"valid",name:"Valid active entitlement",desc:"The simulated service confirms the same account and an active, fresh plan.",data:{user:"zervx-demo",localPro:false,serverActive:true,serverUser:"zervx-demo",expires:Date.now()+86400000,issued:Date.now()}}
+];
+const maxAge=5*60*1000;
+function verify(d,now=Date.now()){
+ if(!d.serverActive)return {allowed:false,reason:"Service says there is no active subscription."};
+ if(d.user!==d.serverUser)return {allowed:false,reason:"Account identity does not match."};
+ if(d.expires<=now)return {allowed:false,reason:"Subscription has expired."};
+ if(now-d.issued>maxAge||d.issued>now+30000)return {allowed:false,reason:"Service response is stale or has a future timestamp."};
+ return {allowed:true,reason:"Service confirms an active entitlement for this account."};
+}
+const el=document.getElementById("scenarios"),report=document.getElementById("report");
+function run(c){const r=verify(c.data);const expected=c.id==="valid";const passed=r.allowed===expected;report.innerHTML='<span class="'+(passed?'ok':'fail')+'">'+(passed?'TEST PASSED':'TEST FAILED')+'</span> · '+c.name+'\nExpected: '+(expected?'ALLOW':'DENY')+'\nActual: '+(r.allowed?'ALLOW':'DENY')+'\nReason: '+r.reason+'\nLocal Pro flag: '+c.data.localPro+' (not trusted by the simulated service)';return passed}
+cases.forEach(c=>{const d=document.createElement("div");d.className="scenario";const h=document.createElement("h3");h.textContent=c.name;const p=document.createElement("p");p.textContent=c.desc;const b=document.createElement("button");b.textContent="Run test";b.addEventListener("click",()=>run(c));d.append(h,p,b);el.append(d)});
+document.getElementById("runAll").addEventListener("click",()=>{const results=cases.map(c=>({name:c.name,passed:run(c)}));const n=results.filter(x=>x.passed).length;report.textContent="TEST SUITE: "+n+"/"+results.length+" passed\n"+results.map(x=>(x.passed?"PASS":"FAIL")+" — "+x.name).join("\n")+"\n\nAll checks use local mock data only.";});
+</script></body></html>
