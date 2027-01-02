@@ -26,3 +26,5 @@ GitHub Actions packages this folder as a ZIP artifact on pushes to the `claude-s
 
 ## Responsible research
 Anthropic's responsible disclosure policy: https://www.anthropic.com/responsible-disclosure-policy
+
+The GitHub Actions artifact is a single ZIP download; extract it once and open `security-lab/index.html`.
